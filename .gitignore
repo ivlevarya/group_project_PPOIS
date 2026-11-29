@@ -368,7 +368,7 @@ FodyWeavers.xsd
 
  
 
-*.db 
+medspace.db
 project/external/sqlite/ 
 .venv/
 build/
