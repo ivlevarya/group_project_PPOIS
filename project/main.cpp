@@ -6,6 +6,7 @@
 #include <exception>
 #include <cstdint>
 #include <memory>
+#include <optional>
 
 #include "database/Database.h"
 
@@ -74,10 +75,46 @@ std::int64_t readId(const std::string& prompt) {
     }
 }
 
+// Read optional text from console
+std::optional<std::string> readOptionalText(const std::string& prompt) {
+    std::cout << prompt;
+    std::string value;
+
+    if (!std::getline(std::cin, value)) {
+        throw std::runtime_error("Input closed");
+    }
+
+    if (value.find_first_not_of(" \t\r\n") == std::string::npos) {
+        return std::nullopt;
+    }
+
+    return value;
+}
+
+// Read an optional number from console
+std::optional<double> readOptionalDouble(const std::string& prompt) {
+    while (true) {
+        auto text = readOptionalText(prompt);
+        if (!text.has_value()) {
+            return std::nullopt;
+        }
+
+        std::istringstream stream(*text);
+        double value;
+        std::string extra;
+
+        if ((stream >> value) && !(stream >> extra)) {
+            return value;
+        }
+
+        std::cout << "Please enter a number or leave blank.\n";
+    }
+}
+
 // Display main menu
 void showMenu() {
     std::cout << "\n========== MEDSPASE ==========\n";
-    std::cout << "1. 1. Registration (API only)\n";
+    std::cout << "1. Registration (API only)\n";
     std::cout << "2. Add patient\n";
     std::cout << "3. Show user's patients\n";
     std::cout << "4. Add analysis\n";
@@ -100,29 +137,6 @@ int main() {
         AnalysisRepository analysisRepository(db);
         DoctorVisitRepository visitRepository(db);
         MedicationRepository medicationRepository(db);
-
-
-        try {
-            Medication medication(
-                "Paracetamol",
-                "500 mg",
-                "Twice daily",
-                "2026-11-24",
-                "2026-12-01"
-            );
-
-            medicationRepository.addMedication(
-                medication, 999999999
-            );
-
-            std::cout << "Repository call finished\n";
-        }
-        catch (const std::exception& error) {
-            std::cout << "Database error: "
-                << error.what() << '\n';
-        }
-
-
 
 
         while (true) {
@@ -153,26 +167,29 @@ int main() {
                         "Enter patient name: "
                     );
 
-                    int birthYear = static_cast<int>(
-                        readNumber("Enter birth year: ")
-                        );
+                    auto birthDate = readOptionalText(
+                        "Enter birth date (YYYY-MM-DD, optional): "
+                    );
+                    auto heightCm = readOptionalDouble(
+                        "Enter height in cm (optional): "
+                    );
+                    auto weightKg = readOptionalDouble(
+                        "Enter weight in kg (optional): "
+                    );
 
-                    Patient patient(name, birthYear);
+                    // Manually added patient is a family profile.
+                    Patient patient(name, birthDate, heightCm, weightKg, false);
 
                     std::int64_t patientId =
-                        patientRepository.addPatient(
-                            patient,
-                            userId
-                        );
+                        patientRepository.addPatient(patient, userId);
 
                     std::cout << "Patient created!\n";
-                    std::cout << "Patient ID: "
-                        << patientId << '\n';
+                    std::cout << "Patient ID: " << patientId << '\n';
 
                     break;
                 }
 
-                      // Show patients belonging to user
+                // Show patients belonging to user
                 case 3: {
                     std::int64_t userId = readId(
                         "Enter user ID: "
@@ -186,12 +203,42 @@ int main() {
                     std::cout << "\nPatients:\n";
 
                     for (const auto& item : patients) {
-                        std::cout
-                            << "ID: " << item.id
-                            << " | Name: "
-                            << item.patient.getName()
-                            << " | Birth year: "
-                            << item.patient.getBirthYear()
+                        std::cout << "ID: " << item.id
+                            << " | Name: " << item.patient.getName();
+
+                        auto birthDate = item.patient.getBirthDate();
+                        std::cout << " | Birth date: "
+                            << (birthDate.has_value() ? *birthDate : "Not set");
+
+                        auto age = item.patient.getAge();
+                        std::cout << " | Age: ";
+                        if (age.has_value()) {
+                            std::cout << *age;
+                        }
+                        else {
+                            std::cout << "Not set";
+                        }
+
+                        auto heightCm = item.patient.getHeightCm();
+                        std::cout << " | Height (cm): ";
+                        if (heightCm.has_value()) {
+                            std::cout << *heightCm;
+                        }
+                        else {
+                            std::cout << "Not set";
+                        }
+
+                        auto weightKg = item.patient.getWeightKg();
+                        std::cout << " | Weight (kg): ";
+                        if (weightKg.has_value()) {
+                            std::cout << *weightKg;
+                        }
+                        else {
+                            std::cout << "Not set";
+                        }
+
+                        std::cout << " | Profile: "
+                            << (item.patient.getIsSelf() ? "Self" : "Family")
                             << '\n';
                     }
 
