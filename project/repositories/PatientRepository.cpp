@@ -1,6 +1,5 @@
 #include "PatientRepository.h"
 #include "../database/Database.h"
-#include "../models/Patient.h"
 #include "../external/sqlite/sqlite3.h"
 
 #include <stdexcept>
@@ -11,33 +10,42 @@ PatientRepository::PatientRepository(Database& database) : database(database) {}
 std::int64_t PatientRepository::addPatient(const Patient& patient, std::int64_t userId) {
     sqlite3* db = database.getConnection();
 
-    const char* sql = "INSERT INTO patients (name, birth_year, user_id) VALUES (?, ?, ?);";
+    const char* sql =
+        "INSERT INTO patients (name, birth_date, user_id, height_cm, weight_kg, is_self) "
+        "VALUES (?, ?, ?, ?, ?, ?);";
 
     sqlite3_stmt* statement = nullptr;
-
-    // Подготавливаем SQL-запрос
     int result = sqlite3_prepare_v2(db, sql, -1, &statement, nullptr);
 
     if (result != SQLITE_OK) {
         throw std::runtime_error(sqlite3_errmsg(db));
     }
 
-    // Передаем значения в запрос
     std::string name = patient.getName();
+    auto birthDate = patient.getBirthDate();
+    auto heightCm = patient.getHeightCm();
+    auto weightKg = patient.getWeightKg();
 
-    int nameResult = sqlite3_bind_text(statement, 1, name.c_str(), -1, SQLITE_TRANSIENT);
+    int r1 = sqlite3_bind_text(statement, 1, name.c_str(), -1, SQLITE_TRANSIENT);
+    int r2 = birthDate.has_value()
+        ? sqlite3_bind_text(statement, 2, birthDate->c_str(), -1, SQLITE_TRANSIENT)
+        : sqlite3_bind_null(statement, 2);
+    int r3 = sqlite3_bind_int64(statement, 3, userId);
+    int r4 = heightCm.has_value()
+        ? sqlite3_bind_double(statement, 4, *heightCm)
+        : sqlite3_bind_null(statement, 4);
+    int r5 = weightKg.has_value()
+        ? sqlite3_bind_double(statement, 5, *weightKg)
+        : sqlite3_bind_null(statement, 5);
+    int r6 = sqlite3_bind_int(statement, 6, patient.getIsSelf() ? 1 : 0);
 
-    int yearResult = sqlite3_bind_int(statement, 2, patient.getBirthYear());
-    int UseIDResult = sqlite3_bind_int64(statement, 3, userId);
-
-
-    if (nameResult != SQLITE_OK || yearResult != SQLITE_OK || UseIDResult != SQLITE_OK) {
+    if (r1 != SQLITE_OK || r2 != SQLITE_OK || r3 != SQLITE_OK ||
+        r4 != SQLITE_OK || r5 != SQLITE_OK || r6 != SQLITE_OK) {
         std::string error = sqlite3_errmsg(db);
         sqlite3_finalize(statement);
         throw std::runtime_error(error);
     }
 
-    // Выполняем запрос
     result = sqlite3_step(statement);
 
     if (result != SQLITE_DONE) {
@@ -46,12 +54,9 @@ std::int64_t PatientRepository::addPatient(const Patient& patient, std::int64_t 
         throw std::runtime_error(error);
     }
 
-    // Получаем номер новой записи
     std::int64_t id = sqlite3_last_insert_rowid(db);
 
-    // Освобождаем ресурсы запроса
     result = sqlite3_finalize(statement);
-
     if (result != SQLITE_OK) {
         throw std::runtime_error(sqlite3_errmsg(db));
     }
@@ -60,20 +65,19 @@ std::int64_t PatientRepository::addPatient(const Patient& patient, std::int64_t 
 }
 
 std::optional<Patient> PatientRepository::getPatientById(std::int64_t id) {
-
     sqlite3* db = database.getConnection();
 
-    const char* sql = "SELECT name, birth_year FROM patients WHERE id = ?;";
+    const char* sql =
+        "SELECT name, birth_date, height_cm, weight_kg, is_self "
+        "FROM patients WHERE id = ?;";
 
     sqlite3_stmt* statement = nullptr;
-
     int result = sqlite3_prepare_v2(db, sql, -1, &statement, nullptr);
 
     if (result != SQLITE_OK) {
         throw std::runtime_error(sqlite3_errmsg(db));
     }
 
-    // Передаем идентификатор пациента
     result = sqlite3_bind_int64(statement, 1, id);
 
     if (result != SQLITE_OK) {
@@ -82,11 +86,9 @@ std::optional<Patient> PatientRepository::getPatientById(std::int64_t id) {
         throw std::runtime_error(error);
     }
 
-    // Выполняем запрос
     result = sqlite3_step(statement);
 
     if (result == SQLITE_ROW) {
-        // Получаем значения столбцов
         const unsigned char* nameText = sqlite3_column_text(statement, 0);
 
         if (nameText == nullptr) {
@@ -96,14 +98,29 @@ std::optional<Patient> PatientRepository::getPatientById(std::int64_t id) {
 
         std::string name = reinterpret_cast<const char*>(nameText);
 
-        int birthYear = sqlite3_column_int(statement, 1);
+        std::optional<std::string> birthDate;
+        if (sqlite3_column_type(statement, 1) != SQLITE_NULL) {
+            birthDate = reinterpret_cast<const char*>(sqlite3_column_text(statement, 1));
+        }
 
-        // Создаем объект пациента
-        Patient patient(name, birthYear);
+        std::optional<double> heightCm;
+        if (sqlite3_column_type(statement, 2) != SQLITE_NULL) {
+            heightCm = sqlite3_column_double(statement, 2);
+        }
 
-        sqlite3_finalize(statement);
+        std::optional<double> weightKg;
+        if (sqlite3_column_type(statement, 3) != SQLITE_NULL) {
+            weightKg = sqlite3_column_double(statement, 3);
+        }
 
-        return patient;
+        bool isSelf = sqlite3_column_int(statement, 4) == 1;
+
+        result = sqlite3_finalize(statement);
+        if (result != SQLITE_OK) {
+            throw std::runtime_error(sqlite3_errmsg(db));
+        }
+
+        return Patient(name, birthDate, heightCm, weightKg, isSelf);
     }
 
     if (result == SQLITE_DONE) {
@@ -119,33 +136,42 @@ std::optional<Patient> PatientRepository::getPatientById(std::int64_t id) {
 bool PatientRepository::updatePatient(std::int64_t id, const Patient& patient) {
     sqlite3* db = database.getConnection();
 
-    const char* sql = "UPDATE patients SET name = ?, birth_year = ? WHERE id = ?;";
+    // The is_self value is not changed when editing a patient's medical data.
+    const char* sql =
+        "UPDATE patients SET name = ?, birth_date = ?, height_cm = ?, weight_kg = ? "
+        "WHERE id = ?;";
 
     sqlite3_stmt* statement = nullptr;
-
     int result = sqlite3_prepare_v2(db, sql, -1, &statement, nullptr);
 
     if (result != SQLITE_OK) {
         throw std::runtime_error(sqlite3_errmsg(db));
     }
 
-    // Подставляем новые значения
     std::string name = patient.getName();
+    auto birthDate = patient.getBirthDate();
+    auto heightCm = patient.getHeightCm();
+    auto weightKg = patient.getWeightKg();
 
     int r1 = sqlite3_bind_text(statement, 1, name.c_str(), -1, SQLITE_TRANSIENT);
+    int r2 = birthDate.has_value()
+        ? sqlite3_bind_text(statement, 2, birthDate->c_str(), -1, SQLITE_TRANSIENT)
+        : sqlite3_bind_null(statement, 2);
+    int r3 = heightCm.has_value()
+        ? sqlite3_bind_double(statement, 3, *heightCm)
+        : sqlite3_bind_null(statement, 3);
+    int r4 = weightKg.has_value()
+        ? sqlite3_bind_double(statement, 4, *weightKg)
+        : sqlite3_bind_null(statement, 4);
+    int r5 = sqlite3_bind_int64(statement, 5, id);
 
-    int r2 = sqlite3_bind_int(statement, 2, patient.getBirthYear());
-
-    int r3 = sqlite3_bind_int64(statement, 3, id);
-
-    if (r1 != SQLITE_OK || r2 != SQLITE_OK || r3 != SQLITE_OK) {
-
+    if (r1 != SQLITE_OK || r2 != SQLITE_OK || r3 != SQLITE_OK ||
+        r4 != SQLITE_OK || r5 != SQLITE_OK) {
         std::string error = sqlite3_errmsg(db);
         sqlite3_finalize(statement);
         throw std::runtime_error(error);
     }
 
-    // Выполняем обновление
     result = sqlite3_step(statement);
 
     if (result != SQLITE_DONE) {
@@ -154,11 +180,9 @@ bool PatientRepository::updatePatient(std::int64_t id, const Patient& patient) {
         throw std::runtime_error(error);
     }
 
-    // Проверяем, затронута ли запись
     bool updated = sqlite3_changes(db) > 0;
 
     result = sqlite3_finalize(statement);
-
     if (result != SQLITE_OK) {
         throw std::runtime_error(sqlite3_errmsg(db));
     }
@@ -166,21 +190,18 @@ bool PatientRepository::updatePatient(std::int64_t id, const Patient& patient) {
     return updated;
 }
 
-
 bool PatientRepository::deletePatient(std::int64_t id) {
     sqlite3* db = database.getConnection();
 
     const char* sql = "DELETE FROM patients WHERE id = ?;";
 
     sqlite3_stmt* statement = nullptr;
-
     int result = sqlite3_prepare_v2(db, sql, -1, &statement, nullptr);
 
     if (result != SQLITE_OK) {
         throw std::runtime_error(sqlite3_errmsg(db));
     }
 
-    // Указываем ID удаляемого пациента
     result = sqlite3_bind_int64(statement, 1, id);
 
     if (result != SQLITE_OK) {
@@ -189,7 +210,6 @@ bool PatientRepository::deletePatient(std::int64_t id) {
         throw std::runtime_error(error);
     }
 
-    // Выполняем удаление
     result = sqlite3_step(statement);
 
     if (result != SQLITE_DONE) {
@@ -201,7 +221,6 @@ bool PatientRepository::deletePatient(std::int64_t id) {
     bool deleted = sqlite3_changes(db) > 0;
 
     result = sqlite3_finalize(statement);
-
     if (result != SQLITE_OK) {
         throw std::runtime_error(sqlite3_errmsg(db));
     }
@@ -209,25 +228,21 @@ bool PatientRepository::deletePatient(std::int64_t id) {
     return deleted;
 }
 
-
-std::vector<PatientWithId>
-PatientRepository::getPatientsByUserId(std::int64_t userId)
-{
+std::vector<PatientWithId> PatientRepository::getPatientsByUserId(std::int64_t userId) {
     sqlite3* db = database.getConnection();
 
-    const char* sql = "SELECT id, name, birth_year FROM patients WHERE user_id = ? ORDER BY id;";
+    const char* sql =
+        "SELECT id, name, birth_date, height_cm, weight_kg, is_self "
+        "FROM patients WHERE user_id = ? ORDER BY id;";
 
     sqlite3_stmt* statement = nullptr;
-
-    // Подготавливаем SQL-запрос
     int result = sqlite3_prepare_v2(db, sql, -1, &statement, nullptr);
 
     if (result != SQLITE_OK) {
         throw std::runtime_error(sqlite3_errmsg(db));
     }
 
-    // Передаем ID пользователя
-    result = sqlite3_bind_int64( statement, 1, userId);
+    result = sqlite3_bind_int64(statement, 1, userId);
 
     if (result != SQLITE_OK) {
         std::string error = sqlite3_errmsg(db);
@@ -237,11 +252,8 @@ PatientRepository::getPatientsByUserId(std::int64_t userId)
 
     std::vector<PatientWithId> patients;
 
-    // Читаем все найденные строки
     while ((result = sqlite3_step(statement)) == SQLITE_ROW) {
-
         std::int64_t id = sqlite3_column_int64(statement, 0);
-
         const unsigned char* nameText = sqlite3_column_text(statement, 1);
 
         if (nameText == nullptr) {
@@ -251,25 +263,34 @@ PatientRepository::getPatientsByUserId(std::int64_t userId)
 
         std::string name = reinterpret_cast<const char*>(nameText);
 
-        int birthYear = sqlite3_column_int(statement, 2);
+        std::optional<std::string> birthDate;
+        if (sqlite3_column_type(statement, 2) != SQLITE_NULL) {
+            birthDate = reinterpret_cast<const char*>(sqlite3_column_text(statement, 2));
+        }
 
-        // Создаем объект пациента
-        Patient patient(name, birthYear);
+        std::optional<double> heightCm;
+        if (sqlite3_column_type(statement, 3) != SQLITE_NULL) {
+            heightCm = sqlite3_column_double(statement, 3);
+        }
 
-        // Добавляем его в список
+        std::optional<double> weightKg;
+        if (sqlite3_column_type(statement, 4) != SQLITE_NULL) {
+            weightKg = sqlite3_column_double(statement, 4);
+        }
+
+        bool isSelf = sqlite3_column_int(statement, 5) == 1;
+
+        Patient patient(name, birthDate, heightCm, weightKg, isSelf);
         patients.push_back({ id, patient });
     }
 
-    // Проверяем, корректно ли завершилось чтение
     if (result != SQLITE_DONE) {
         std::string error = sqlite3_errmsg(db);
         sqlite3_finalize(statement);
         throw std::runtime_error(error);
     }
 
-    // Освобождаем SQL-запрос
     result = sqlite3_finalize(statement);
-
     if (result != SQLITE_OK) {
         throw std::runtime_error(sqlite3_errmsg(db));
     }

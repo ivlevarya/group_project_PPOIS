@@ -23,4 +23,6 @@ public:
     std::int64_t addUser(const User& user);
 
     std::optional<UserWithId> getUserByEmail(const std::string& email);
+
+    std::int64_t registerUserWithPatient(const User& user);
 };
