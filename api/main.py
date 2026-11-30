@@ -15,6 +15,12 @@ from dotenv import load_dotenv
 from api import medspase_core
 
 app = FastAPI(title="MedSpase", version="0.1.0")
+@app.get("/health", tags=["System"])
+def health_check():
+    return {
+        "status": "ok",
+        "service": "MedSpase API"
+    }
 
 bearer_scheme = HTTPBearer(auto_error=False)
 
