@@ -1,40 +1,177 @@
-#include"Patient.h"
+
+#include "Patient.h"
+
 #include "../utils/DateUtils.h"
-#include <stdexcept>
 #include "../utils/ValidationUtils.h"
+
+#include <ctime>
+#include <cmath>
+#include <stdexcept>
+#include <utility>
 
 namespace {
 
-	void validateBirthYear(int year) {
-		if (year <= 0 || year > DateUtils::getCurrentYear()) {
+    // Get current local date
+    std::tm getCurrentDate() {
+        std::time_t now = std::time(nullptr);
+        std::tm currentDate{};
 
-			throw std::invalid_argument("Invalid patient birth year");
-		}
-	}
+#ifdef _WIN32
+        if (localtime_s(&currentDate, &now) != 0) {
+            throw std::runtime_error("Cannot get current date");
+        }
+#else
+        if (localtime_r(&now, &currentDate) == nullptr) {
+            throw std::runtime_error("Cannot get current date");
+        }
+#endif
 
+        return currentDate;
+    }
+
+    // Extract year, month and day
+    struct DateParts {
+        int year;
+        int month;
+        int day;
+    };
+
+    DateParts parseDate(const std::string& date) {
+        return {
+            std::stoi(date.substr(0, 4)),
+            std::stoi(date.substr(5, 2)),
+            std::stoi(date.substr(8, 2))
+        };
+    }
+
+    // Validate date of birth
+    void validateBirthDate(const std::optional<std::string>& birthDate) {
+        if (!birthDate.has_value()) {
+            return;
+        }
+
+        if (!DateUtils::isValidDate(*birthDate)) {
+            throw std::invalid_argument("Invalid patient birth date");
+        }
+
+        DateParts birth = parseDate(*birthDate);
+        std::tm today = getCurrentDate();
+
+        int currentYear = today.tm_year + 1900;
+        int currentMonth = today.tm_mon + 1;
+        int currentDay = today.tm_mday;
+
+        if (birth.year > currentYear ||
+            (birth.year == currentYear &&
+                birth.month > currentMonth) ||
+            (birth.year == currentYear &&
+                birth.month == currentMonth &&
+                birth.day > currentDay)) {
+
+            throw std::invalid_argument("Birth date cannot be in the future");
+        }
+    }
+
+    // Validate height and weight
+    void validatePositiveValue(const std::optional<double>& value,const std::string& fieldName) {
+        if (!value.has_value()) {
+            return;
+        }
+
+        if (!std::isfinite(*value) || *value <= 0) {
+            throw std::invalid_argument("Invalid " + fieldName);
+        }
+    }
 }
 
-Patient::Patient(std::string name, int birthYear) : name(name), birthYear(birthYear){
+// Constructor
 
-	ValidationUtils::validateRequiredText(this->name, "Patient name");
+Patient::Patient(std::string name,std::optional<std::string> birthDate,std::optional<double> heightCm,
+    std::optional<double> weightKg,
+    bool isSelf)
+    : name(std::move(name)),
+    birthDate(std::move(birthDate)),
+    heightCm(heightCm),
+    weightKg(weightKg),
+    isSelf(isSelf)
+{
+    ValidationUtils::validateRequiredText(this->name, "Patient name");
 
-	validateBirthYear(this->birthYear);
-};
+    validateBirthDate(this->birthDate);
+    validatePositiveValue(this->heightCm, "height");
+    validatePositiveValue(this->weightKg, "weight");
+}
+
+// Getters
 
 std::string Patient::getName() const {
-	return name;
+    return name;
 }
 
-int Patient::getBirthYear() const {
-	return birthYear;
+std::optional<std::string> Patient::getBirthDate() const {
+    return birthDate;
 }
+
+std::optional<double> Patient::getHeightCm() const {
+    return heightCm;
+}
+
+std::optional<double> Patient::getWeightKg() const {
+    return weightKg;
+}
+
+bool Patient::getIsSelf() const {
+    return isSelf;
+}
+
+// Calculate age
+
+std::optional<int> Patient::getAge() const {
+    if (!birthDate.has_value()) {
+        return std::nullopt;
+    }
+
+    DateParts birth = parseDate(*birthDate);
+    std::tm today = getCurrentDate();
+
+    int age = today.tm_year + 1900 - birth.year;
+
+    if (today.tm_mon + 1 < birth.month ||
+        (today.tm_mon + 1 == birth.month &&
+            today.tm_mday < birth.day)) {
+        --age;
+    }
+
+    return age;
+}
+
+// Setters
 
 void Patient::setName(std::string newName) {
-	ValidationUtils::validateRequiredText(newName, "Patient name");
-	name = newName;
+    ValidationUtils::validateRequiredText(
+        newName, "Patient name"
+    );
+
+    name = std::move(newName);
 }
 
-void Patient::setBirthYear(int newBirthYear) {
-	validateBirthYear(newBirthYear);
-	birthYear = newBirthYear;
+void Patient::setBirthDate(
+    std::optional<std::string> newBirthDate
+) {
+    validateBirthDate(newBirthDate);
+    birthDate = std::move(newBirthDate);
+}
+
+void Patient::setHeightCm(
+    std::optional<double> newHeightCm
+) {
+    validatePositiveValue(newHeightCm, "height");
+    heightCm = newHeightCm;
+}
+
+void Patient::setWeightKg(
+    std::optional<double> newWeightKg
+) {
+    validatePositiveValue(newWeightKg, "weight");
+    weightKg = newWeightKg;
 }

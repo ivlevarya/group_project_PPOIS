@@ -28,7 +28,7 @@ std::int64_t createUser(
         passwordHash
     );
 
-    return repository.addUser(user);
+    return repository.registerUserWithPatient(user);
 }
 
 // Find a user by email

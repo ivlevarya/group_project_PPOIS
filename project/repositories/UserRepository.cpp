@@ -2,6 +2,8 @@
 #include "../models/User.h"
 #include "../database/Database.h"
 #include "../external/sqlite/sqlite3.h"
+#include "PatientRepository.h"
+#include "../models/Patient.h"
 
 #include <stdexcept>
 #include <string>
@@ -116,6 +118,53 @@ std::optional<UserWithId> UserRepository::getUserByEmail(const std::string& emai
     }
     catch (...) {
         sqlite3_finalize(statement);
+        throw;
+    }
+}
+
+
+std::int64_t UserRepository::registerUserWithPatient(const User& user) {
+
+    sqlite3* db = database.getConnection();
+
+    int result = sqlite3_exec(
+        db, "BEGIN IMMEDIATE;", nullptr, nullptr, nullptr
+    );
+
+    if (result != SQLITE_OK) {
+        throw std::runtime_error(sqlite3_errmsg(db));
+    }
+
+    try {
+        std::int64_t userId = addUser(user);
+
+        Patient patient(
+            user.getFirstName() + " " + user.getLastName(),
+            std::nullopt,
+            std::nullopt,
+            std::nullopt,
+            true
+        );
+
+        PatientRepository patientRepository(database);
+
+        patientRepository.addPatient(patient, userId);
+
+        result = sqlite3_exec(
+            db, "COMMIT;", nullptr, nullptr, nullptr
+        );
+
+        if (result != SQLITE_OK) {
+            throw std::runtime_error(sqlite3_errmsg(db));
+        }
+
+        return userId;
+    }
+    catch (...) {
+        sqlite3_exec(
+            db, "ROLLBACK;", nullptr, nullptr, nullptr
+        );
+
         throw;
     }
 }
