@@ -429,12 +429,22 @@ int main() {
 
                     std::string endDate = readText("Enter end date (YYYY-MM-DD): ");
 
+                    std::string purpose = readOptionalText(
+                        "Enter medication purpose (optional): "
+                    ).value_or("");
+
+                    std::string notes = readOptionalText(
+                        "Enter medication notes (optional): "
+                    ).value_or("");
+
                     Medication medication(
                         name,
                         dosage,
                         frequency,
                         startDate,
-                        endDate
+                        endDate,
+                        purpose,
+                        notes
                     );
 
                     std::int64_t medicationId =
@@ -489,6 +499,12 @@ int main() {
                             << medication.getStartDate()
                             << " - "
                             << medication.getEndDate() << '\n';
+
+                        std::cout << "Purpose: "
+                            << medication.getPurpose() << '\n';
+
+                        std::cout << "Notes: "
+                            << medication.getNotes() << '\n';
                     }
 
                     std::cout << "\nTotal medications: "
