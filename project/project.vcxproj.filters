@@ -42,6 +42,9 @@
     <ClCompile Include="models\Analysis.cpp">
       <Filter>Исходные файлы</Filter>
     </ClCompile>
+    <ClCompile Include="models\DailyMeasurement.cpp">
+      <Filter>Исходные файлы</Filter>
+    </ClCompile>
     <ClCompile Include="models\DoctorVisit.cpp">
       <Filter>Исходные файлы</Filter>
     </ClCompile>
@@ -49,6 +52,9 @@
       <Filter>Исходные файлы</Filter>
     </ClCompile>
     <ClCompile Include="repositories\AnalysisRepository.cpp">
+      <Filter>Исходные файлы</Filter>
+    </ClCompile>
+    <ClCompile Include="repositories\DailyMeasurementRepository.cpp">
       <Filter>Исходные файлы</Filter>
     </ClCompile>
     <ClCompile Include="repositories\DoctorVisitRepository.cpp">
@@ -92,6 +98,9 @@
     <ClInclude Include="models\Analysis.h">
       <Filter>Файлы заголовков</Filter>
     </ClInclude>
+    <ClInclude Include="models\DailyMeasurement.h">
+      <Filter>Файлы заголовков</Filter>
+    </ClInclude>
     <ClInclude Include="models\DoctorVisit.h">
       <Filter>Файлы заголовков</Filter>
     </ClInclude>
@@ -99,6 +108,9 @@
       <Filter>Файлы заголовков</Filter>
     </ClInclude>
     <ClInclude Include="repositories\AnalysisRepository.h">
+      <Filter>Файлы заголовков</Filter>
+    </ClInclude>
+    <ClInclude Include="repositories\DailyMeasurementRepository.h">
       <Filter>Файлы заголовков</Filter>
     </ClInclude>
     <ClInclude Include="repositories\DoctorVisitRepository.h">
