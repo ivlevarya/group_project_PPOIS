@@ -3,24 +3,13 @@
 #include "../database/Database.h"
 #include "../external/sqlite/sqlite3.h"
 #include "../utils/DateUtils.h"
+#include "../utils/ValidationUtils.h"
 
 #include <memory>
 #include <stdexcept>
+#include <utility>
 
 namespace {
-    const char* getMeasurementTypeName(MeasurementType type) {
-        switch (type) {
-        case MeasurementType::Water: return "water";
-        case MeasurementType::BloodGlucose: return "blood_glucose";
-        case MeasurementType::BloodPressure: return "blood_pressure";
-        case MeasurementType::Pulse: return "pulse";
-        case MeasurementType::Weight: return "weight";
-        case MeasurementType::Sleep: return "sleep";
-        }
-
-        throw std::invalid_argument("Unknown measurement type");
-    }
-
     using Statement = std::unique_ptr<sqlite3_stmt, decltype(&sqlite3_finalize)>;
 
     void checkResult(sqlite3* connection, int result, int expected = SQLITE_OK) {
@@ -38,18 +27,61 @@ namespace {
 
 DailyMeasurementRepository::DailyMeasurementRepository(Database& database) : database(database) {}
 
+std::int64_t DailyMeasurementRepository::addMeasurementType(
+    std::int64_t patientId, const std::string& name, const std::string& unit) {
+    ValidationUtils::validateRequiredText(name, "Measurement name");
+    ValidationUtils::validateRequiredText(unit, "Measurement unit");
+
+    sqlite3* connection = database.getConnection();
+    auto statement = prepareStatement(connection,
+        "INSERT INTO measurement_types (patient_id, name, unit) VALUES (?, ?, ?);");
+
+    checkResult(connection, sqlite3_bind_int64(statement.get(), 1, patientId));
+    checkResult(connection, sqlite3_bind_text(statement.get(), 2, name.c_str(), -1, SQLITE_TRANSIENT));
+    checkResult(connection, sqlite3_bind_text(statement.get(), 3, unit.c_str(), -1, SQLITE_TRANSIENT));
+    checkResult(connection, sqlite3_step(statement.get()), SQLITE_DONE);
+    return sqlite3_last_insert_rowid(connection);
+}
+
+std::vector<MeasurementType> DailyMeasurementRepository::getMeasurementTypes(std::int64_t patientId) {
+    sqlite3* connection = database.getConnection();
+    auto statement = prepareStatement(connection,
+        "SELECT id, builtin_code, name, unit, requires_secondary FROM measurement_types "
+        "WHERE patient_id IS NULL OR patient_id = ? ORDER BY patient_id IS NOT NULL, id;");
+    checkResult(connection, sqlite3_bind_int64(statement.get(), 1, patientId));
+
+    std::vector<MeasurementType> types;
+    int result;
+    while ((result = sqlite3_step(statement.get())) == SQLITE_ROW) {
+        std::optional<std::string> builtinCode;
+        if (sqlite3_column_type(statement.get(), 1) != SQLITE_NULL) {
+            builtinCode = reinterpret_cast<const char*>(sqlite3_column_text(statement.get(), 1));
+        }
+
+        types.push_back({
+            sqlite3_column_int64(statement.get(), 0),
+            std::move(builtinCode),
+            reinterpret_cast<const char*>(sqlite3_column_text(statement.get(), 2)),
+            reinterpret_cast<const char*>(sqlite3_column_text(statement.get(), 3)),
+            sqlite3_column_int(statement.get(), 4) != 0
+        });
+    }
+
+    checkResult(connection, result, SQLITE_DONE);
+    return types;
+}
+
 void DailyMeasurementRepository::saveMeasurement(std::int64_t patientId,
                                                   const DailyMeasurement& measurement) {
     sqlite3* connection = database.getConnection();
     auto statement = prepareStatement(connection,
-        "INSERT INTO daily_measurements (patient_id, measurement_type, date, value, secondary_value) "
+        "INSERT INTO daily_measurements (patient_id, measurement_type_id, date, value, secondary_value) "
         "VALUES (?, ?, ?, ?, ?) "
-        "ON CONFLICT(patient_id, measurement_type, date) DO UPDATE SET "
+        "ON CONFLICT(patient_id, measurement_type_id, date) DO UPDATE SET "
         "value = excluded.value, secondary_value = excluded.secondary_value;");
 
     checkResult(connection, sqlite3_bind_int64(statement.get(), 1, patientId));
-    checkResult(connection, sqlite3_bind_text(statement.get(), 2,
-        getMeasurementTypeName(measurement.getType()), -1, SQLITE_STATIC));
+    checkResult(connection, sqlite3_bind_int64(statement.get(), 2, measurement.getMeasurementTypeId()));
     checkResult(connection, sqlite3_bind_text(statement.get(), 3,
         measurement.getDate().c_str(), -1, SQLITE_TRANSIENT));
     checkResult(connection, sqlite3_bind_double(statement.get(), 4, measurement.getValue()));
@@ -63,7 +95,7 @@ void DailyMeasurementRepository::saveMeasurement(std::int64_t patientId,
 }
 
 std::vector<DailyMeasurement> DailyMeasurementRepository::getMeasurementsByPatientId(
-    std::int64_t patientId, MeasurementType type,
+    std::int64_t patientId, std::int64_t measurementTypeId,
     const std::string& fromDate, const std::string& toDate) {
 
     if (!DateUtils::isValidDate(fromDate) || !DateUtils::isValidDate(toDate) || fromDate > toDate) {
@@ -73,12 +105,11 @@ std::vector<DailyMeasurement> DailyMeasurementRepository::getMeasurementsByPatie
     sqlite3* connection = database.getConnection();
     auto statement = prepareStatement(connection,
         "SELECT date, value, secondary_value FROM daily_measurements "
-        "WHERE patient_id = ? AND measurement_type = ? AND date BETWEEN ? AND ? "
+        "WHERE patient_id = ? AND measurement_type_id = ? AND date BETWEEN ? AND ? "
         "ORDER BY date;");
 
     checkResult(connection, sqlite3_bind_int64(statement.get(), 1, patientId));
-    checkResult(connection, sqlite3_bind_text(statement.get(), 2,
-        getMeasurementTypeName(type), -1, SQLITE_STATIC));
+    checkResult(connection, sqlite3_bind_int64(statement.get(), 2, measurementTypeId));
     checkResult(connection, sqlite3_bind_text(statement.get(), 3, fromDate.c_str(), -1, SQLITE_TRANSIENT));
     checkResult(connection, sqlite3_bind_text(statement.get(), 4, toDate.c_str(), -1, SQLITE_TRANSIENT));
 
@@ -95,7 +126,7 @@ std::vector<DailyMeasurement> DailyMeasurementRepository::getMeasurementsByPatie
             secondaryValue = sqlite3_column_double(statement.get(), 2);
         }
 
-        measurements.emplace_back(type, reinterpret_cast<const char*>(date),
+        measurements.emplace_back(measurementTypeId, reinterpret_cast<const char*>(date),
             sqlite3_column_double(statement.get(), 1), secondaryValue);
     }
 

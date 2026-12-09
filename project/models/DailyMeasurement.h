@@ -1,29 +1,29 @@
 #pragma once
 
+#include <cstdint>
 #include <optional>
 #include <string>
 
-enum class MeasurementType {
-    Water,
-    BloodGlucose,
-    BloodPressure,
-    Pulse,
-    Weight,
-    Sleep
+struct MeasurementType {
+    std::int64_t id;
+    std::optional<std::string> builtinCode;
+    std::string name;
+    std::string unit;
+    bool requiresSecondary;
 };
 
 class DailyMeasurement {
 public:
-    DailyMeasurement(MeasurementType type, std::string date, double value,
+    DailyMeasurement(std::int64_t measurementTypeId, std::string date, double value,
                      std::optional<double> secondaryValue = std::nullopt);
 
-    MeasurementType getType() const;
+    std::int64_t getMeasurementTypeId() const;
     const std::string& getDate() const;
     double getValue() const;
     std::optional<double> getSecondaryValue() const;
 
 private:
-    MeasurementType type;
+    std::int64_t measurementTypeId;
     std::string date;
     double value;
     std::optional<double> secondaryValue;
