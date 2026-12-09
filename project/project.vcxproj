@@ -1,4 +1,4 @@
-<?xml version="1.0" encoding="utf-8"?>
+﻿<?xml version="1.0" encoding="utf-8"?>
 <Project DefaultTargets="Build" xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
   <ItemGroup Label="ProjectConfigurations">
     <ProjectConfiguration Include="Debug|Win32">
@@ -29,6 +29,7 @@
     <ClCompile Include="models\MedicalCard.cpp" />
     <ClCompile Include="models\MedicalRecord.cpp" />
     <ClCompile Include="models\Medication.cpp" />
+    <ClCompile Include="models\MedicationSchedule.cpp" />
     <ClCompile Include="models\Patient.cpp" />
     <ClCompile Include="models\User.cpp" />
     <ClCompile Include="repositories\AnalysisRepository.cpp" />
@@ -49,6 +50,7 @@
     <ClInclude Include="models\MedicalCard.h" />
     <ClInclude Include="models\MedicalRecord.h" />
     <ClInclude Include="models\Medication.h" />
+    <ClInclude Include="models\MedicationSchedule.h" />
     <ClInclude Include="models\Patient.h" />
     <ClInclude Include="models\User.h" />
     <ClInclude Include="repositories\AnalysisRepository.h" />

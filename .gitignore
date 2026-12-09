@@ -368,5 +368,5 @@ FodyWeavers.xsd
 
  
 
-*.db 
+
 project/external/sqlite/ 
