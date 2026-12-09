@@ -9,9 +9,12 @@ Medication::Medication(
     const std::string& dosage,
     const std::string& frequency,
     const std::string& startDate,
-    const std::string& endDate
+    const std::string& endDate,
+    const std::string& purpose,
+    const std::string& notes
 )
-    : name(name), dosage(dosage), frequency(frequency), startDate(startDate), endDate(endDate){
+    : name(name), dosage(dosage), frequency(frequency), startDate(startDate), endDate(endDate), purpose(purpose),
+    notes(notes) {
 
     ValidationUtils::validateRequiredText(this->name, "Medication name");
 
@@ -47,4 +50,12 @@ std::string Medication::getStartDate() const {
 
 std::string Medication::getEndDate() const {
     return endDate;
+}
+
+std::string Medication::getPurpose() const {
+    return purpose;
+}
+
+std::string Medication::getNotes() const {
+    return notes;
 }

@@ -13,8 +13,8 @@ MedicationRepository::MedicationRepository(Database& database) : database(databa
 std::int64_t MedicationRepository::addMedication(const Medication& medication, std::int64_t patientId){
     sqlite3* db = database.getConnection();
 
-    const char* sql = "INSERT INTO medications (patient_id, name, dosage, frequency, start_date, end_date) "
-        "VALUES (?, ?, ?, ?, ?, ?);";
+    const char* sql = "INSERT INTO medications (patient_id, name, dosage, frequency, start_date, end_date, purpose, notes)"
+        "VALUES (?, ?, ?, ?, ?, ?, ?, ?);";
 
     sqlite3_stmt* statement = nullptr;
 
@@ -31,6 +31,8 @@ std::int64_t MedicationRepository::addMedication(const Medication& medication, s
     std::string frequency = medication.getFrequency();
     std::string startDate = medication.getStartDate();
     std::string endDate = medication.getEndDate();
+    std::string purpose = medication.getPurpose();
+    std::string notes = medication.getNotes();
 
    
     int r1 = sqlite3_bind_int64(statement, 1, patientId);
@@ -45,8 +47,12 @@ std::int64_t MedicationRepository::addMedication(const Medication& medication, s
 
     int r6 = sqlite3_bind_text(statement, 6, endDate.c_str(), -1, SQLITE_TRANSIENT);
 
+    int r7 = sqlite3_bind_text(statement, 7, purpose.c_str(), -1, SQLITE_TRANSIENT);
+
+    int r8 = sqlite3_bind_text(statement, 8, notes.c_str(), -1, SQLITE_TRANSIENT);
+
     if (r1 != SQLITE_OK || r2 != SQLITE_OK || r3 != SQLITE_OK || r4 != SQLITE_OK || r5 != SQLITE_OK ||
-        r6 != SQLITE_OK) {
+        r6 != SQLITE_OK || r7 != SQLITE_OK || r8 != SQLITE_OK) {
 
         std::string error = sqlite3_errmsg(db);
         sqlite3_finalize(statement);
@@ -77,7 +83,7 @@ std::vector<Medication> MedicationRepository::getMedicationsByPatientId(std::int
 
     sqlite3* db = database.getConnection();
 
-    const char* sql = "SELECT name, dosage, frequency, start_date, end_date FROM medications "
+    const char* sql = "SELECT name, dosage, frequency, start_date, end_date,  purpose, notes FROM medications "
         "WHERE patient_id = ? "
         "ORDER BY start_date DESC, id DESC;";
 
@@ -113,8 +119,12 @@ std::vector<Medication> MedicationRepository::getMedicationsByPatientId(std::int
 
         const unsigned char* endText = sqlite3_column_text(statement, 4);
 
+        const unsigned char* purposeText = sqlite3_column_text(statement, 5);
+
+        const unsigned char* notesText = sqlite3_column_text(statement, 6);
+
         if (nameText == nullptr || dosageText == nullptr || frequencyText == nullptr || startText == nullptr ||
-            endText == nullptr) {
+            endText == nullptr || purposeText == nullptr || notesText == nullptr) {
 
             sqlite3_finalize(statement);
 
@@ -131,7 +141,11 @@ std::vector<Medication> MedicationRepository::getMedicationsByPatientId(std::int
 
         std::string endDate = reinterpret_cast<const char*>(endText);
 
-        medications.emplace_back(name,dosage,frequency,startDate,endDate);
+        std::string purpose = reinterpret_cast<const char*>(purposeText);
+
+        std::string notes = reinterpret_cast<const char*>(notesText);
+
+        medications.emplace_back(name,dosage,frequency,startDate,endDate, purpose, notes);
     }
 
     if (result != SQLITE_DONE) {
