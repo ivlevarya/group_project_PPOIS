@@ -27,6 +27,8 @@ add_library(medspase_lib STATIC
     project/repositories/DoctorVisitRepository.cpp
     project/repositories/MedicationRepository.cpp
 
+    project/services/PatientService.cpp
+
     project/utils/DateUtils.cpp
     project/utils/ValidationUtils.cpp
 

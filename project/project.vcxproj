@@ -38,6 +38,7 @@
     <ClCompile Include="repositories\DoctorVisitRepository.cpp" />
     <ClCompile Include="repositories\MedicationRepository.cpp" />
     <ClCompile Include="repositories\PatientRepository.cpp" />
+    <ClCompile Include="services\PatientService.cpp" />
     <ClCompile Include="repositories\UserRepository.cpp">
       <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">false</ExcludedFromBuild>
     </ClCompile>
@@ -61,6 +62,7 @@
     <ClInclude Include="repositories\DoctorVisitRepository.h" />
     <ClInclude Include="repositories\MedicationRepository.h" />
     <ClInclude Include="repositories\PatientRepository.h" />
+    <ClInclude Include="services\PatientService.h" />
     <ClInclude Include="repositories\UserRepositiry.h" />
     <ClInclude Include="utils\DateUtils.h" />
     <ClInclude Include="utils\ValidationUtils.h" />

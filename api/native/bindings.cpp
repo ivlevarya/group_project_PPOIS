@@ -1,20 +1,17 @@
 
 #include <pybind11/pybind11.h>
 #include <pybind11/stl.h>
-#include <sqlite3.h>
 
 #include "database/Database.h"
 #include "models/User.h"
 #include "repositories/UserRepositiry.h"
-#include "repositories/DailyMeasurementRepository.h"
 #include "repositories/PatientRepository.h"
-#include "repositories/MedicationRepository.h"
+#include "services/PatientService.h"
 
-#include <algorithm>
 #include <cstdint>
-#include <memory>
-#include <stdexcept>
+#include <optional>
 #include <string>
+#include <vector>
 
 namespace py = pybind11;
 
@@ -66,66 +63,6 @@ py::object getUserByEmail(
 }
 
 namespace {
-    class PatientResourceNotFound : public std::runtime_error {
-    public:
-        using std::runtime_error::runtime_error;
-    };
-
-    void checkSqlite(sqlite3* connection, int result) {
-        if (result != SQLITE_OK) {
-            throw std::runtime_error(sqlite3_errmsg(connection));
-        }
-    }
-
-    void requirePatientAccess(sqlite3* connection, std::int64_t userId, std::int64_t patientId) {
-        sqlite3_stmt* rawStatement = nullptr;
-        checkSqlite(connection, sqlite3_prepare_v2(connection,
-            "SELECT 1 FROM patients WHERE id = ? AND user_id = ?;", -1, &rawStatement, nullptr));
-        std::unique_ptr<sqlite3_stmt, decltype(&sqlite3_finalize)> statement(rawStatement, sqlite3_finalize);
-        checkSqlite(connection, sqlite3_bind_int64(statement.get(), 1, patientId));
-        checkSqlite(connection, sqlite3_bind_int64(statement.get(), 2, userId));
-
-        const int result = sqlite3_step(statement.get());
-        if (result == SQLITE_DONE) {
-            throw PatientResourceNotFound("Patient not found");
-        }
-        if (result != SQLITE_ROW) {
-            throw std::runtime_error(sqlite3_errmsg(connection));
-        }
-    }
-
-    template <typename Repository, typename Action>
-    auto withPatient(const std::string& dbPath, std::int64_t userId, std::int64_t patientId,
-                     bool write, Action action) {
-        Database database(dbPath);
-        sqlite3* connection = database.getConnection();
-        checkSqlite(connection, sqlite3_exec(connection,
-            write ? "BEGIN IMMEDIATE;" : "BEGIN;", nullptr, nullptr, nullptr));
-        try {
-            requirePatientAccess(connection, userId, patientId);
-            Repository repository(database);
-            auto result = action(repository);
-            checkSqlite(connection, sqlite3_exec(connection, "COMMIT;", nullptr, nullptr, nullptr));
-            return result;
-        }
-        catch (...) {
-            sqlite3_exec(connection, "ROLLBACK;", nullptr, nullptr, nullptr);
-            throw;
-        }
-    }
-
-    MeasurementType requireMeasurementType(DailyMeasurementRepository& repository,
-                                           std::int64_t patientId, std::int64_t typeId) {
-        const auto types = repository.getMeasurementTypes(patientId);
-        const auto type = std::find_if(types.begin(), types.end(), [typeId](const MeasurementType& item) {
-            return item.id == typeId;
-        });
-        if (type == types.end()) {
-            throw PatientResourceNotFound("Measurement type not found");
-        }
-        return *type;
-    }
-
     py::dict formatMeasurementType(const MeasurementType& type) {
         py::dict result;
         result["id"] = type.id;
@@ -152,75 +89,47 @@ namespace {
 
     py::list listMeasurementTypes(const std::string& dbPath, std::int64_t userId,
                                   std::int64_t patientId) {
-        return withPatient<DailyMeasurementRepository>(dbPath, userId, patientId, false, [&](DailyMeasurementRepository& repository) {
-            py::list result;
-            for (const auto& type : repository.getMeasurementTypes(patientId)) {
-                result.append(formatMeasurementType(type));
-            }
-            return result;
-        });
+        PatientService service(dbPath, userId, patientId);
+        py::list result;
+        for (const auto& type : service.getMeasurementTypes()) {
+            result.append(formatMeasurementType(type));
+        }
+        return result;
     }
 
     py::dict createMeasurementType(const std::string& dbPath, std::int64_t userId,
                                    std::int64_t patientId, const std::string& name,
                                    const std::string& unit) {
-        return withPatient<DailyMeasurementRepository>(dbPath, userId, patientId, true, [&](DailyMeasurementRepository& repository) {
-            const std::int64_t id = repository.addMeasurementType(patientId, name, unit);
-            return formatMeasurementType(requireMeasurementType(repository, patientId, id));
-        });
+        PatientService service(dbPath, userId, patientId);
+        return formatMeasurementType(service.createMeasurementType(name, unit));
     }
 
     void saveDailyMeasurement(const std::string& dbPath, std::int64_t userId, std::int64_t patientId,
                               std::int64_t typeId, const std::string& date, double value,
                               std::optional<double> secondaryValue) {
-        withPatient<DailyMeasurementRepository>(dbPath, userId, patientId, true, [&](DailyMeasurementRepository& repository) {
-            const auto type = requireMeasurementType(repository, patientId, typeId);
-            if (type.requiresSecondary != secondaryValue.has_value()) {
-                throw std::invalid_argument(type.requiresSecondary
-                    ? "This measurement requires a second value"
-                    : "This measurement accepts only one value");
-            }
-            if (type.builtinCode && (value < 0 || (secondaryValue && *secondaryValue < 0))) {
-                throw std::invalid_argument("Built-in measurement values must be nonnegative");
-            }
-            repository.saveMeasurement(patientId, DailyMeasurement(typeId, date, value, secondaryValue));
-            return py::none();
-        });
+        PatientService service(dbPath, userId, patientId);
+        service.saveDailyMeasurement(typeId, date, value, secondaryValue);
     }
 
     py::list getMeasurementHistory(const std::string& dbPath, std::int64_t userId,
                                    std::int64_t patientId, std::int64_t typeId,
                                    const std::string& fromDate, const std::string& toDate) {
-        return withPatient<DailyMeasurementRepository>(dbPath, userId, patientId, false, [&](DailyMeasurementRepository& repository) {
-            requireMeasurementType(repository, patientId, typeId);
-            py::list result;
-            for (const auto& measurement : repository.getMeasurementsByPatientId(
-                     patientId, typeId, fromDate, toDate)) {
-                py::dict reading;
-                reading["date"] = measurement.getDate();
-                reading["value"] = measurement.getValue();
-                reading["secondary_value"] = py::cast(measurement.getSecondaryValue());
-                result.append(reading);
-            }
-            return result;
-        });
-    }
-
-    MedicationWithId requireMedication(MedicationRepository& repository, std::int64_t patientId,
-                                       std::int64_t medicationId) {
-        const auto cards = repository.getMedicationCardsByPatientId(patientId);
-        const auto card = std::find_if(cards.begin(), cards.end(), [medicationId](const MedicationWithId& item) {
-            return item.id == medicationId;
-        });
-        if (card == cards.end()) {
-            throw PatientResourceNotFound("Medication not found");
+        PatientService service(dbPath, userId, patientId);
+        py::list result;
+        for (const auto& measurement : service.getMeasurementHistory(typeId, fromDate, toDate)) {
+            py::dict reading;
+            reading["date"] = measurement.getDate();
+            reading["value"] = measurement.getValue();
+            reading["secondary_value"] = py::cast(measurement.getSecondaryValue());
+            result.append(reading);
         }
-        return *card;
+        return result;
     }
 
-    py::dict formatMedication(std::int64_t id, const Medication& medication) {
+    py::dict formatMedication(const MedicationWithId& card) {
+        const auto& medication = card.medication;
         py::dict result;
-        result["id"] = id;
+        result["id"] = card.id;
         result["name"] = medication.getName();
         result["start_date"] = medication.getStartDate();
         result["end_date"] = medication.isOngoing() ? py::none()
@@ -233,63 +142,44 @@ namespace {
 
     py::list listMedications(const std::string& dbPath, std::int64_t userId, std::int64_t patientId,
                              const std::optional<std::string>& onDate) {
-        return withPatient<MedicationRepository>(dbPath, userId, patientId, false, [&](MedicationRepository& repository) {
-            py::list result;
-            for (const auto& card : repository.getMedicationCardsByPatientId(patientId)) {
-                const auto& medication = card.medication;
-                if (onDate && (medication.getStartDate() > *onDate ||
-                    (!medication.isOngoing() && medication.getEndDate() < *onDate) ||
-                    medication.getIntakeTimes().empty())) {
-                    continue;
-                }
-                result.append(formatMedication(card.id, medication));
-            }
-            return result;
-        });
+        PatientService service(dbPath, userId, patientId);
+        py::list result;
+        for (const auto& card : service.getMedications(onDate)) {
+            result.append(formatMedication(card));
+        }
+        return result;
     }
 
     py::dict getMedication(const std::string& dbPath, std::int64_t userId, std::int64_t patientId,
-                            std::int64_t medicationId) {
-        return withPatient<MedicationRepository>(dbPath, userId, patientId, false, [&](MedicationRepository& repository) {
-            const auto card = requireMedication(repository, patientId, medicationId);
-            return formatMedication(card.id, card.medication);
-        });
+                           std::int64_t medicationId) {
+        PatientService service(dbPath, userId, patientId);
+        return formatMedication(service.getMedication(medicationId));
     }
 
     py::dict createMedication(const std::string& dbPath, std::int64_t userId, std::int64_t patientId,
-                               const std::string& name, const std::string& startDate,
-                               const std::optional<std::string>& endDate, const std::vector<std::string>& intakeTimes,
-                               MealRelation mealRelation, const std::string& notes) {
-        return withPatient<MedicationRepository>(dbPath, userId, patientId, true, [&](MedicationRepository& repository) {
-            const Medication medication(name, startDate, endDate, intakeTimes, mealRelation, notes);
-            return formatMedication(repository.addMedication(medication, patientId), medication);
-        });
+                              const std::string& name, const std::string& startDate,
+                              const std::optional<std::string>& endDate,
+                              const std::vector<std::string>& intakeTimes,
+                              MealRelation mealRelation, const std::string& notes) {
+        PatientService service(dbPath, userId, patientId);
+        return formatMedication(service.createMedication(name, startDate, endDate, intakeTimes, mealRelation, notes));
     }
 
     py::dict updateMedication(const std::string& dbPath, std::int64_t userId, std::int64_t patientId,
-                               std::int64_t medicationId, const std::string& name,
-                               const std::optional<std::string>& startDate, const std::optional<std::string>& endDate,
-                               const std::vector<std::string>& intakeTimes, MealRelation mealRelation,
-                               const std::string& notes) {
-        return withPatient<MedicationRepository>(dbPath, userId, patientId, true, [&](MedicationRepository& repository) {
-            const std::string effectiveStartDate = startDate ? *startDate
-                : requireMedication(repository, patientId, medicationId).medication.getStartDate();
-            const Medication medication(name, effectiveStartDate, endDate, intakeTimes, mealRelation, notes);
-            if (!repository.updateMedicationCard(patientId, medicationId, medication)) {
-                throw PatientResourceNotFound("Medication not found");
-            }
-            return formatMedication(medicationId, medication);
-        });
+                              std::int64_t medicationId, const std::string& name,
+                              const std::optional<std::string>& startDate,
+                              const std::optional<std::string>& endDate,
+                              const std::vector<std::string>& intakeTimes,
+                              MealRelation mealRelation, const std::string& notes) {
+        PatientService service(dbPath, userId, patientId);
+        return formatMedication(service.updateMedication(
+            medicationId, name, startDate, endDate, intakeTimes, mealRelation, notes));
     }
 
     void deleteMedication(const std::string& dbPath, std::int64_t userId, std::int64_t patientId,
                           std::int64_t medicationId) {
-        withPatient<MedicationRepository>(dbPath, userId, patientId, true, [&](MedicationRepository& repository) {
-            if (!repository.deleteMedication(patientId, medicationId)) {
-                throw PatientResourceNotFound("Medication not found");
-            }
-            return py::none();
-        });
+        PatientService service(dbPath, userId, patientId);
+        service.deleteMedication(medicationId);
     }
 
 }

@@ -2,10 +2,33 @@
 #include "../database/Database.h"
 #include "../external/sqlite/sqlite3.h"
 
+#include <memory>
 #include <stdexcept>
 #include <string>
 
 PatientRepository::PatientRepository(Database& database) : database(database) {}
+
+
+bool PatientRepository::belongsToUser(std::int64_t patientId, std::int64_t userId) const {
+    sqlite3* db = database.getConnection();
+    sqlite3_stmt* rawStatement = nullptr;
+    const char* sql = "SELECT 1 FROM patients WHERE id = ? AND user_id = ?;";
+    if (sqlite3_prepare_v2(db, sql, -1, &rawStatement, nullptr) != SQLITE_OK) {
+        throw std::runtime_error(sqlite3_errmsg(db));
+    }
+
+    std::unique_ptr<sqlite3_stmt, decltype(&sqlite3_finalize)> statement(rawStatement, sqlite3_finalize);
+    if (sqlite3_bind_int64(statement.get(), 1, patientId) != SQLITE_OK ||
+        sqlite3_bind_int64(statement.get(), 2, userId) != SQLITE_OK) {
+        throw std::runtime_error(sqlite3_errmsg(db));
+    }
+
+    const int result = sqlite3_step(statement.get());
+    if (result != SQLITE_ROW && result != SQLITE_DONE) {
+        throw std::runtime_error(sqlite3_errmsg(db));
+    }
+    return result == SQLITE_ROW;
+}
 
 std::int64_t PatientRepository::addPatient(const Patient& patient, std::int64_t userId) {
     sqlite3* db = database.getConnection();

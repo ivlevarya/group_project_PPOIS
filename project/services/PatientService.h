@@ -1,0 +1,49 @@
+#pragma once
+
+#include "../database/Database.h"
+#include "../repositories/DailyMeasurementRepository.h"
+#include "../repositories/MedicationRepository.h"
+
+#include <cstdint>
+#include <optional>
+#include <stdexcept>
+#include <string>
+#include <vector>
+
+class PatientResourceNotFound : public std::runtime_error {
+public:
+    using std::runtime_error::runtime_error;
+};
+
+class PatientService {
+public:
+    PatientService(const std::string& dbPath, std::int64_t userId, std::int64_t patientId);
+
+    std::vector<MeasurementType> getMeasurementTypes();
+    MeasurementType createMeasurementType(const std::string& name, const std::string& unit);
+    void saveDailyMeasurement(std::int64_t typeId, const std::string& date, double value,
+                              std::optional<double> secondaryValue);
+    std::vector<DailyMeasurement> getMeasurementHistory(
+        std::int64_t typeId, const std::string& fromDate, const std::string& toDate);
+
+    std::vector<MedicationWithId> getMedications(const std::optional<std::string>& onDate);
+    MedicationWithId getMedication(std::int64_t medicationId);
+    MedicationWithId createMedication(const std::string& name, const std::string& startDate,
+                                      const std::optional<std::string>& endDate,
+                                      const std::vector<std::string>& intakeTimes, MealRelation mealRelation,
+                                      const std::string& notes);
+    MedicationWithId updateMedication(std::int64_t medicationId, const std::string& name,
+                                      const std::optional<std::string>& startDate,
+                                      const std::optional<std::string>& endDate,
+                                      const std::vector<std::string>& intakeTimes, MealRelation mealRelation,
+                                      const std::string& notes);
+    void deleteMedication(std::int64_t medicationId);
+
+private:
+    template <typename Repository, typename Action>
+    auto withPatient(Database::TransactionMode mode, Action action);
+
+    Database database;
+    std::int64_t userId;
+    std::int64_t patientId;
+};

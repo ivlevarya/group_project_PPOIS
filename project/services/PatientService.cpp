@@ -1,0 +1,151 @@
+#include "PatientService.h"
+
+#include "../repositories/PatientRepository.h"
+
+#include <algorithm>
+#include <type_traits>
+#include <utility>
+
+namespace {
+    using Mode = Database::TransactionMode;
+
+    MeasurementType requireMeasurementType(DailyMeasurementRepository& repository,
+                                           std::int64_t patientId, std::int64_t typeId) {
+        const auto types = repository.getMeasurementTypes(patientId);
+        const auto type = std::find_if(types.begin(), types.end(), [typeId](const MeasurementType& item) {
+            return item.id == typeId;
+        });
+        if (type == types.end()) {
+            throw PatientResourceNotFound("Measurement type not found");
+        }
+        return *type;
+    }
+
+    MedicationWithId requireMedication(MedicationRepository& repository, std::int64_t patientId,
+                                       std::int64_t medicationId) {
+        const auto cards = repository.getMedicationCardsByPatientId(patientId);
+        const auto card = std::find_if(cards.begin(), cards.end(), [medicationId](const MedicationWithId& item) {
+            return item.id == medicationId;
+        });
+        if (card == cards.end()) {
+            throw PatientResourceNotFound("Medication not found");
+        }
+        return *card;
+    }
+}
+
+PatientService::PatientService(const std::string& dbPath, std::int64_t userId, std::int64_t patientId)
+    : database(dbPath), userId(userId), patientId(patientId) {}
+
+template <typename Repository, typename Action>
+auto PatientService::withPatient(Database::TransactionMode mode, Action action) {
+    Database::Transaction transaction(database, mode);
+    PatientRepository patients(database);
+    if (!patients.belongsToUser(patientId, userId)) {
+        throw PatientResourceNotFound("Patient not found");
+    }
+
+    Repository repository(database);
+    if constexpr (std::is_void_v<std::invoke_result_t<Action, Repository&>>) {
+        action(repository);
+        transaction.commit();
+    } else {
+        auto result = action(repository);
+        transaction.commit();
+        return result;
+    }
+}
+
+std::vector<MeasurementType> PatientService::getMeasurementTypes() {
+    return withPatient<DailyMeasurementRepository>(Mode::Read, [&](DailyMeasurementRepository& repository) {
+        return repository.getMeasurementTypes(patientId);
+    });
+}
+
+MeasurementType PatientService::createMeasurementType(const std::string& name, const std::string& unit) {
+    return withPatient<DailyMeasurementRepository>(Mode::Write, [&](DailyMeasurementRepository& repository) {
+        const auto id = repository.addMeasurementType(patientId, name, unit);
+        return requireMeasurementType(repository, patientId, id);
+    });
+}
+
+void PatientService::saveDailyMeasurement(std::int64_t typeId, const std::string& date, double value,
+                                          std::optional<double> secondaryValue) {
+    withPatient<DailyMeasurementRepository>(Mode::Write, [&](DailyMeasurementRepository& repository) {
+        const auto type = requireMeasurementType(repository, patientId, typeId);
+        if (type.requiresSecondary != secondaryValue.has_value()) {
+            throw std::invalid_argument(type.requiresSecondary
+                ? "This measurement requires a second value"
+                : "This measurement accepts only one value");
+        }
+        if (type.builtinCode && (value < 0 || (secondaryValue && *secondaryValue < 0))) {
+            throw std::invalid_argument("Built-in measurement values must be nonnegative");
+        }
+        repository.saveMeasurement(patientId, DailyMeasurement(typeId, date, value, secondaryValue));
+    });
+}
+
+std::vector<DailyMeasurement> PatientService::getMeasurementHistory(
+    std::int64_t typeId, const std::string& fromDate, const std::string& toDate) {
+    return withPatient<DailyMeasurementRepository>(Mode::Read, [&](DailyMeasurementRepository& repository) {
+        requireMeasurementType(repository, patientId, typeId);
+        return repository.getMeasurementsByPatientId(patientId, typeId, fromDate, toDate);
+    });
+}
+
+std::vector<MedicationWithId> PatientService::getMedications(const std::optional<std::string>& onDate) {
+    return withPatient<MedicationRepository>(Mode::Read, [&](MedicationRepository& repository) {
+        auto cards = repository.getMedicationCardsByPatientId(patientId);
+        if (onDate) {
+            cards.erase(std::remove_if(cards.begin(), cards.end(), [&](const MedicationWithId& card) {
+                const auto& medication = card.medication;
+                return medication.getStartDate() > *onDate ||
+                    (!medication.isOngoing() && medication.getEndDate() < *onDate) ||
+                    medication.getIntakeTimes().empty();
+            }), cards.end());
+        }
+
+        return cards;
+    });
+}
+
+MedicationWithId PatientService::getMedication(std::int64_t medicationId) {
+    return withPatient<MedicationRepository>(Mode::Read, [&](MedicationRepository& repository) {
+        return requireMedication(repository, patientId, medicationId);
+    });
+}
+
+MedicationWithId PatientService::createMedication(const std::string& name, const std::string& startDate,
+                                                  const std::optional<std::string>& endDate,
+                                                  const std::vector<std::string>& intakeTimes,
+                                                  MealRelation mealRelation, const std::string& notes) {
+    return withPatient<MedicationRepository>(Mode::Write, [&](MedicationRepository& repository) {
+        Medication medication(name, startDate, endDate, intakeTimes, mealRelation, notes);
+        const auto medicationId = repository.addMedication(medication, patientId);
+        return MedicationWithId{medicationId, std::move(medication)};
+    });
+}
+
+MedicationWithId PatientService::updateMedication(std::int64_t medicationId, const std::string& name,
+                                                  const std::optional<std::string>& startDate,
+                                                  const std::optional<std::string>& endDate,
+                                                  const std::vector<std::string>& intakeTimes,
+                                                  MealRelation mealRelation, const std::string& notes) {
+    return withPatient<MedicationRepository>(Mode::Write, [&](MedicationRepository& repository) {
+        const std::string effectiveStartDate = startDate ? *startDate
+            : requireMedication(repository, patientId, medicationId).medication.getStartDate();
+        Medication medication(name, effectiveStartDate, endDate, intakeTimes, mealRelation, notes);
+        if (!repository.updateMedicationCard(patientId, medicationId, medication)) {
+            throw PatientResourceNotFound("Medication not found");
+        }
+        return MedicationWithId{medicationId, std::move(medication)};
+    });
+}
+
+void PatientService::deleteMedication(std::int64_t medicationId) {
+    withPatient<MedicationRepository>(Mode::Write, [&](MedicationRepository& repository) {
+        if (!repository.deleteMedication(patientId, medicationId)) {
+            throw PatientResourceNotFound("Medication not found");
+        }
+    });
+}

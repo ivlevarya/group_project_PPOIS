@@ -8,6 +8,26 @@ class Database {
 private:
 	sqlite3* connection;
 public:
+    enum class TransactionMode {
+        Read,
+        Write
+    };
+
+    class Transaction {
+    public:
+        Transaction(Database& database, TransactionMode mode);
+        ~Transaction();
+
+        Transaction(const Transaction&) = delete;
+        Transaction& operator=(const Transaction&) = delete;
+
+        void commit();
+
+    private:
+        Database& database;
+        bool committed = false;
+    };
+
 	Database(const std::string& path);
 	~Database();
 	// Запрещаем копирование соединения

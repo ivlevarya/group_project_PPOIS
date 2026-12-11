@@ -30,6 +30,9 @@
     <ClCompile Include="repositories\PatientRepository.cpp">
       <Filter>Исходные файлы</Filter>
     </ClCompile>
+    <ClCompile Include="services\PatientService.cpp">
+      <Filter>Исходные файлы</Filter>
+    </ClCompile>
     <ClCompile Include="repositories\UserRepository.cpp">
       <Filter>Исходные файлы</Filter>
     </ClCompile>
@@ -84,6 +87,9 @@
       <Filter>Файлы заголовков</Filter>
     </ClInclude>
     <ClInclude Include="repositories\PatientRepository.h">
+      <Filter>Файлы заголовков</Filter>
+    </ClInclude>
+    <ClInclude Include="services\PatientService.h">
       <Filter>Файлы заголовков</Filter>
     </ClInclude>
     <ClInclude Include="repositories\UserRepositiry.h">

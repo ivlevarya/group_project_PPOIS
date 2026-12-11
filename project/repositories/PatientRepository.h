@@ -25,6 +25,7 @@ public:
     std::int64_t addPatient(const Patient& patient, std::int64_t userId);
 
     std::optional<Patient> getPatientById(std::int64_t id);
+    bool belongsToUser(std::int64_t patientId, std::int64_t userId) const;
 
     bool updatePatient(std::int64_t id, const Patient& patient);
 
