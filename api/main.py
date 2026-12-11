@@ -426,15 +426,20 @@ def upload_analysis_pdf(
 @app.get("/patients/{patient_id}/analyses/{analysis_id}/attachment",
          response_class=Response, tags=["Analyses"],
          responses={200: {"content": {"application/pdf": {"schema": {"type": "string", "format": "binary"}}}}})
-def open_analysis_pdf(patient_id: PatientId, analysis_id: AnalysisId, user_id: AuthenticatedUserId):
+def open_analysis_pdf(
+    patient_id: PatientId, analysis_id: AnalysisId, user_id: AuthenticatedUserId,
+    download: bool = True,
+):
+    """Download the original PDF. Use download=false to display it inline."""
     file_name, content = call_patient_core(
         medspase_core.get_analysis_attachment, user_id, patient_id, analysis_id
     )
+    disposition = "attachment" if download else "inline"
     return Response(
         content=content,
         media_type="application/pdf",
         headers={
-            "Content-Disposition": f"inline; filename*=UTF-8''{quote(file_name, safe='')}",
+            "Content-Disposition": f"{disposition}; filename*=UTF-8''{quote(file_name, safe='')}",
             "Cache-Control": "no-store",
             "X-Content-Type-Options": "nosniff",
         },
