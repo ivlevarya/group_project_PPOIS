@@ -1,6 +1,7 @@
 #pragma once
 
 #include "../database/Database.h"
+#include "../repositories/AnalysisRepository.h"
 #include "../repositories/DailyMeasurementRepository.h"
 #include "../repositories/MedicationRepository.h"
 
@@ -11,6 +12,11 @@
 #include <vector>
 
 class PatientResourceNotFound : public std::runtime_error {
+public:
+    using std::runtime_error::runtime_error;
+};
+
+class AnalysisAlreadyCompleted : public std::runtime_error {
 public:
     using std::runtime_error::runtime_error;
 };
@@ -38,6 +44,12 @@ public:
                                       const std::vector<std::string>& intakeTimes, MealRelation mealRelation,
                                       const std::string& notes);
     void deleteMedication(std::int64_t medicationId);
+
+    std::vector<AnalysisEntry> getAnalyses(AnalysisStatus status);
+    AnalysisEntry planAnalysis(const std::string& name, const std::string& dueDate);
+    AnalysisEntry completeAnalysis(std::int64_t analysisId, const std::string& completedDate,
+                                  const std::optional<AnalysisAttachment>& attachment = std::nullopt);
+    AnalysisAttachment getAnalysisAttachment(std::int64_t analysisId);
 
 private:
     template <typename Repository, typename Action>

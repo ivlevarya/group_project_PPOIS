@@ -1,0 +1,9 @@
+argon2-cffi
+email-validator>=2
+fastapi>=0.115
+pybind11>=2.13.6
+pydantic>=2
+PyJWT>=2
+python-dotenv
+python-multipart
+uvicorn

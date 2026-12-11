@@ -45,6 +45,24 @@ namespace {
         return readText(statement, column);
     }
 
+    constexpr const char* analysisEntryColumns =
+        "SELECT a.id, a.name, a.status, a.due_date, NULLIF(a.date, ''), NULLIF(a.result, ''), f.file_name "
+        "FROM analyses a LEFT JOIN analysis_attachments f ON f.analysis_id = a.id ";
+
+    AnalysisEntry readAnalysisEntry(sqlite3_stmt* statement) {
+        const auto status = readText(statement, 2) == "planned"
+            ? AnalysisStatus::Planned : AnalysisStatus::Completed;
+        return {
+            sqlite3_column_int64(statement, 0),
+            readText(statement, 1),
+            status,
+            readOptionalText(statement, 3),
+            readOptionalText(statement, 4),
+            readOptionalText(statement, 5),
+            readOptionalText(statement, 6)
+        };
+    }
+
     void validateAttachment(const AnalysisAttachment& attachment) {
         ValidationUtils::validateRequiredText(attachment.fileName, "Analysis file name");
         if (attachment.fileName.find_first_of("/\\\r\n") != std::string::npos ||
@@ -110,29 +128,35 @@ std::int64_t AnalysisRepository::planAnalysis(std::int64_t patientId, const std:
 std::vector<AnalysisEntry> AnalysisRepository::getAnalysisEntries(std::int64_t patientId,
                                                                  AnalysisStatus status) {
     sqlite3* db = database.getConnection();
-    auto select = prepareStatement(db,
-        "SELECT a.id, a.name, a.due_date, NULLIF(a.date, ''), NULLIF(a.result, ''), f.file_name "
-        "FROM analyses a LEFT JOIN analysis_attachments f ON f.analysis_id = a.id "
+    const std::string sql = std::string(analysisEntryColumns) +
         "WHERE a.patient_id = ? AND a.status = ? "
-        "ORDER BY CASE WHEN a.status = 'planned' THEN a.due_date END, a.date DESC, a.id DESC;");
+        "ORDER BY CASE WHEN a.status = 'planned' THEN a.due_date END, a.date DESC, a.id DESC;";
+    auto select = prepareStatement(db, sql.c_str());
     checkResult(db, sqlite3_bind_int64(select.get(), 1, patientId));
     bindText(db, select.get(), 2, status == AnalysisStatus::Planned ? "planned" : "completed");
 
     std::vector<AnalysisEntry> entries;
     int result;
     while ((result = sqlite3_step(select.get())) == SQLITE_ROW) {
-        entries.push_back({
-            sqlite3_column_int64(select.get(), 0),
-            readText(select.get(), 1),
-            status,
-            readOptionalText(select.get(), 2),
-            readOptionalText(select.get(), 3),
-            readOptionalText(select.get(), 4),
-            readOptionalText(select.get(), 5)
-        });
+        entries.push_back(readAnalysisEntry(select.get()));
     }
     checkResult(db, result, SQLITE_DONE);
     return entries;
+}
+
+std::optional<AnalysisEntry> AnalysisRepository::getAnalysisEntry(std::int64_t patientId,
+                                                                  std::int64_t analysisId) {
+    sqlite3* db = database.getConnection();
+    const std::string sql = std::string(analysisEntryColumns) + "WHERE a.patient_id = ? AND a.id = ?;";
+    auto select = prepareStatement(db, sql.c_str());
+    checkResult(db, sqlite3_bind_int64(select.get(), 1, patientId));
+    checkResult(db, sqlite3_bind_int64(select.get(), 2, analysisId));
+    const auto result = sqlite3_step(select.get());
+    if (result == SQLITE_DONE) {
+        return std::nullopt;
+    }
+    checkResult(db, result, SQLITE_ROW);
+    return readAnalysisEntry(select.get());
 }
 
 bool AnalysisRepository::completeAnalysis(std::int64_t patientId, std::int64_t analysisId,

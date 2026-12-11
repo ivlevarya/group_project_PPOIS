@@ -9,6 +9,15 @@
 namespace {
     using Mode = Database::TransactionMode;
 
+    AnalysisEntry requireAnalysis(AnalysisRepository& repository, std::int64_t patientId,
+                                   std::int64_t analysisId) {
+        auto entry = repository.getAnalysisEntry(patientId, analysisId);
+        if (!entry) {
+            throw PatientResourceNotFound("Analysis not found");
+        }
+        return std::move(*entry);
+    }
+
     MeasurementType requireMeasurementType(DailyMeasurementRepository& repository,
                                            std::int64_t patientId, std::int64_t typeId) {
         const auto types = repository.getMeasurementTypes(patientId);
@@ -147,5 +156,46 @@ void PatientService::deleteMedication(std::int64_t medicationId) {
         if (!repository.deleteMedication(patientId, medicationId)) {
             throw PatientResourceNotFound("Medication not found");
         }
+    });
+}
+
+std::vector<AnalysisEntry> PatientService::getAnalyses(AnalysisStatus status) {
+    return withPatient<AnalysisRepository>(Mode::Read, [&](AnalysisRepository& repository) {
+        return repository.getAnalysisEntries(patientId, status);
+    });
+}
+
+AnalysisEntry PatientService::planAnalysis(const std::string& name, const std::string& dueDate) {
+    return withPatient<AnalysisRepository>(Mode::Write, [&](AnalysisRepository& repository) {
+        const auto analysisId = repository.planAnalysis(patientId, name, dueDate);
+        return requireAnalysis(repository, patientId, analysisId);
+    });
+}
+
+AnalysisEntry PatientService::completeAnalysis(std::int64_t analysisId, const std::string& completedDate,
+                                                const std::optional<AnalysisAttachment>& attachment) {
+    return withPatient<AnalysisRepository>(Mode::Write, [&](AnalysisRepository& repository) {
+        const auto current = requireAnalysis(repository, patientId, analysisId);
+        if (current.status == AnalysisStatus::Completed) {
+            throw AnalysisAlreadyCompleted("Analysis is already completed");
+        }
+
+        const auto completed = attachment
+            ? repository.completeAnalysisWithAttachment(patientId, analysisId, completedDate, *attachment)
+            : repository.completeAnalysis(patientId, analysisId, completedDate);
+        if (!completed) {
+            throw std::runtime_error("Analysis completion was not saved");
+        }
+        return requireAnalysis(repository, patientId, analysisId);
+    });
+}
+
+AnalysisAttachment PatientService::getAnalysisAttachment(std::int64_t analysisId) {
+    return withPatient<AnalysisRepository>(Mode::Read, [&](AnalysisRepository& repository) {
+        auto attachment = repository.getAnalysisAttachment(patientId, analysisId);
+        if (!attachment) {
+            throw PatientResourceNotFound("Analysis file not found");
+        }
+        return std::move(*attachment);
     });
 }

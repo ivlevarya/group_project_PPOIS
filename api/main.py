@@ -1,8 +1,9 @@
 from pathlib import Path
 from typing import Annotated, Literal
+from urllib.parse import quote
 
 from argon2 import PasswordHasher
-from fastapi import FastAPI, HTTPException, Depends, Path as PathParam, Response
+from fastapi import FastAPI, HTTPException, Depends, File, Form, Path as PathParam, Response, UploadFile
 from fastapi.security import HTTPBearer, HTTPAuthorizationCredentials
 from pydantic import BaseModel, EmailStr, Field, FiniteFloat, StringConstraints, model_validator
 import os
@@ -225,6 +226,8 @@ def call_patient_core(action, *args):
         return action(DB_PATH, *args)
     except medspase_core.PatientResourceNotFound as exc:
         raise HTTPException(status_code=404, detail=str(exc)) from exc
+    except medspase_core.AnalysisAlreadyCompleted as exc:
+        raise HTTPException(status_code=409, detail=str(exc)) from exc
     except ValueError as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from exc
 
@@ -346,3 +349,93 @@ def update_medication(
 def delete_medication(patient_id: PatientId, medication_id: MedicationId, user_id: AuthenticatedUserId):
     call_patient_core(medspase_core.delete_medication, user_id, patient_id, medication_id)
     return Response(status_code=204)
+
+
+AnalysisId = Annotated[int, PathParam(gt=0, le=2**63 - 1)]
+AnalysisStatus = Literal["planned", "completed"]
+MAX_ANALYSIS_PDF_SIZE = 10 * 1024 * 1024
+
+
+class PlanAnalysisRequest(BaseModel):
+    name: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1)]
+    due_date: date
+
+
+class CompleteAnalysisRequest(BaseModel):
+    completed_date: date | None = None
+
+
+class AnalysisResponse(BaseModel):
+    id: int
+    name: str
+    status: AnalysisStatus
+    due_date: date | None
+    completed_date: date | None
+    result: str | None
+    attachment_file_name: str | None
+
+
+@app.get("/patients/{patient_id}/analyses", response_model=list[AnalysisResponse], tags=["Analyses"])
+def list_analyses(patient_id: PatientId, status: AnalysisStatus, user_id: AuthenticatedUserId):
+    return call_patient_core(
+        medspase_core.list_analyses, user_id, patient_id, getattr(medspase_core.AnalysisStatus, status)
+    )
+
+
+@app.post("/patients/{patient_id}/analyses", response_model=AnalysisResponse, status_code=201, tags=["Analyses"])
+def plan_analysis(patient_id: PatientId, request: PlanAnalysisRequest, user_id: AuthenticatedUserId):
+    return call_patient_core(
+        medspase_core.plan_analysis, user_id, patient_id, request.name, request.due_date.isoformat()
+    )
+
+
+@app.post("/patients/{patient_id}/analyses/{analysis_id}/complete",
+          response_model=AnalysisResponse, tags=["Analyses"])
+def complete_analysis(
+    patient_id: PatientId, analysis_id: AnalysisId, user_id: AuthenticatedUserId,
+    request: CompleteAnalysisRequest | None = None,
+):
+    completed_date = request.completed_date if request else None
+    return call_patient_core(
+        medspase_core.complete_analysis, user_id, patient_id, analysis_id,
+        (completed_date or date.today()).isoformat(),
+    )
+
+
+@app.post("/patients/{patient_id}/analyses/{analysis_id}/attachment",
+          response_model=AnalysisResponse, tags=["Analyses"])
+def upload_analysis_pdf(
+    patient_id: PatientId, analysis_id: AnalysisId, user_id: AuthenticatedUserId,
+    file: Annotated[UploadFile, File(description="Result PDF, up to 10 MiB")],
+    completed_date: Annotated[date | None, Form()] = None,
+):
+    file_name = file.filename
+    if not file_name:
+        raise HTTPException(status_code=422, detail="Analysis file name is required")
+
+    content = file.file.read(MAX_ANALYSIS_PDF_SIZE + 1)
+    if len(content) > MAX_ANALYSIS_PDF_SIZE:
+        raise HTTPException(status_code=413, detail="Analysis PDF exceeds 10 MiB")
+
+    return call_patient_core(
+        medspase_core.attach_analysis_pdf, user_id, patient_id, analysis_id,
+        (completed_date or date.today()).isoformat(), file_name, content,
+    )
+
+
+@app.get("/patients/{patient_id}/analyses/{analysis_id}/attachment",
+         response_class=Response, tags=["Analyses"],
+         responses={200: {"content": {"application/pdf": {"schema": {"type": "string", "format": "binary"}}}}})
+def open_analysis_pdf(patient_id: PatientId, analysis_id: AnalysisId, user_id: AuthenticatedUserId):
+    file_name, content = call_patient_core(
+        medspase_core.get_analysis_attachment, user_id, patient_id, analysis_id
+    )
+    return Response(
+        content=content,
+        media_type="application/pdf",
+        headers={
+            "Content-Disposition": f"inline; filename*=UTF-8''{quote(file_name, safe='')}",
+            "Cache-Control": "no-store",
+            "X-Content-Type-Options": "nosniff",
+        },
+    )
