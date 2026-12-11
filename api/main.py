@@ -2,9 +2,9 @@ from pathlib import Path
 from typing import Annotated, Literal
 
 from argon2 import PasswordHasher
-from fastapi import FastAPI, HTTPException, Depends, Path as PathParam
+from fastapi import FastAPI, HTTPException, Depends, Path as PathParam, Response
 from fastapi.security import HTTPBearer, HTTPAuthorizationCredentials
-from pydantic import BaseModel, EmailStr, Field, FiniteFloat, StringConstraints
+from pydantic import BaseModel, EmailStr, Field, FiniteFloat, StringConstraints, model_validator
 import os
 import jwt
 
@@ -220,10 +220,10 @@ class MeasurementResponse(MeasurementValueRequest):
     date: date
 
 
-def call_measurement_core(action, *args):
+def call_patient_core(action, *args):
     try:
         return action(DB_PATH, *args)
-    except medspase_core.MeasurementResourceNotFound as exc:
+    except medspase_core.PatientResourceNotFound as exc:
         raise HTTPException(status_code=404, detail=str(exc)) from exc
     except ValueError as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from exc
@@ -236,7 +236,7 @@ def list_patients(user_id: AuthenticatedUserId):
 
 @app.get("/patients/{patient_id}/measurement-types", response_model=list[MeasurementTypeResponse])
 def list_measurement_types(patient_id: PatientId, user_id: AuthenticatedUserId):
-    return call_measurement_core(medspase_core.list_measurement_types, user_id, patient_id)
+    return call_patient_core(medspase_core.list_measurement_types, user_id, patient_id)
 
 
 @app.post("/patients/{patient_id}/measurement-types", response_model=MeasurementTypeResponse,
@@ -244,7 +244,7 @@ def list_measurement_types(patient_id: PatientId, user_id: AuthenticatedUserId):
 def create_measurement_type(
     patient_id: PatientId, request: MeasurementTypeRequest, user_id: AuthenticatedUserId
 ):
-    return call_measurement_core(
+    return call_patient_core(
         medspase_core.create_measurement_type, user_id, patient_id, request.name, request.unit
     )
 
@@ -255,7 +255,7 @@ def save_measurement(
     patient_id: PatientId, measurement_type_id: MeasurementTypeId, measurement_date: date,
     request: MeasurementValueRequest, user_id: AuthenticatedUserId
 ):
-    call_measurement_core(
+    call_patient_core(
         medspase_core.save_daily_measurement, user_id, patient_id, measurement_type_id,
         measurement_date.isoformat(), request.value, request.secondary_value
     )
@@ -268,7 +268,81 @@ def get_measurement_history(
     patient_id: PatientId, measurement_type_id: MeasurementTypeId, from_date: date, to_date: date,
     user_id: AuthenticatedUserId
 ):
-    return call_measurement_core(
+    return call_patient_core(
         medspase_core.get_measurement_history, user_id, patient_id, measurement_type_id,
         from_date.isoformat(), to_date.isoformat()
     )
+
+
+
+MedicationId = Annotated[int, PathParam(gt=0, le=2**63 - 1)]
+MealRelation = Literal["fasting", "before_meal", "with_meal", "after_meal", "independent"]
+
+
+class MedicationRequest(BaseModel):
+    name: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1)]
+    intake_times: list[str] = Field(examples=[["10:00", "20:00"]])
+    start_date: date | None = Field(default=None, description="Required for a course")
+    end_date: date | None = Field(default=None, description="Leave empty for ongoing daily intake")
+    meal_relation: MealRelation
+    notes: str = ""
+
+    @model_validator(mode="after")
+    def require_course_start(self):
+        if self.end_date is not None and self.start_date is None:
+            raise ValueError("Start date is required for a course")
+        return self
+
+
+class MedicationResponse(MedicationRequest):
+    id: int
+    start_date: date
+
+
+@app.get("/patients/{patient_id}/medications", response_model=list[MedicationResponse])
+def list_medications(patient_id: PatientId, user_id: AuthenticatedUserId, on_date: date | None = None):
+    """List all cards, or only those with intake times on the given date."""
+    return call_patient_core(
+        medspase_core.list_medications, user_id, patient_id, on_date.isoformat() if on_date else None
+    )
+
+
+def medication_core_fields(request: MedicationRequest, start_date: date | None):
+    return (
+        request.name,
+        start_date.isoformat() if start_date else None,
+        request.end_date.isoformat() if request.end_date else None,
+        request.intake_times,
+        getattr(medspase_core.MealRelation, request.meal_relation),
+        request.notes,
+    )
+
+
+@app.post("/patients/{patient_id}/medications", response_model=MedicationResponse, status_code=201)
+def create_medication(patient_id: PatientId, request: MedicationRequest, user_id: AuthenticatedUserId):
+    return call_patient_core(
+        medspase_core.create_medication, user_id, patient_id,
+        *medication_core_fields(request, request.start_date or date.today())
+    )
+
+
+@app.get("/patients/{patient_id}/medications/{medication_id}", response_model=MedicationResponse)
+def get_medication(patient_id: PatientId, medication_id: MedicationId, user_id: AuthenticatedUserId):
+    return call_patient_core(medspase_core.get_medication, user_id, patient_id, medication_id)
+
+
+@app.put("/patients/{patient_id}/medications/{medication_id}", response_model=MedicationResponse)
+def update_medication(
+    patient_id: PatientId, medication_id: MedicationId, request: MedicationRequest,
+    user_id: AuthenticatedUserId
+):
+    return call_patient_core(
+        medspase_core.update_medication, user_id, patient_id, medication_id,
+        *medication_core_fields(request, request.start_date)
+    )
+
+
+@app.delete("/patients/{patient_id}/medications/{medication_id}", status_code=204, response_class=Response)
+def delete_medication(patient_id: PatientId, medication_id: MedicationId, user_id: AuthenticatedUserId):
+    call_patient_core(medspase_core.delete_medication, user_id, patient_id, medication_id)
+    return Response(status_code=204)
