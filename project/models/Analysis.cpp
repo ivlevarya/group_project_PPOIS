@@ -1,14 +1,22 @@
 #include "Analysis.h"
 #include "../utils/ValidationUtils.h"
 
-Analysis::Analysis(const std::string& date, const std::string& name, const std::string& result): 
-    MedicalRecord(date), name(name), result(result) {
-    ValidationUtils::validateRequiredText(this->name, "Analysis name");
+Analysis::Analysis(const std::string& date, const std::string& name, const std::string& result)
+    : Analysis(date, name) {
+    ValidationUtils::validateRequiredText(result, "Analysis result");
+    this->result = result;
+}
 
-    ValidationUtils::validateRequiredText(this->result, "Analysis result");
+Analysis::Analysis(const std::string& date, const std::string& name)
+    : MedicalRecord(date), name(name) {
+    ValidationUtils::validateRequiredText(name, "Analysis name");
 }
 
 std::string Analysis::getDescription() const {
+    if (result.empty()) {
+        return "Analysis: " + name + ", Date: " + getDate();
+    }
+
     return "Analysis: " + name +
         ", Result: " + result +
         ", Date: " + getDate();
