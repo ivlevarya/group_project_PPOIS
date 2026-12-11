@@ -9,6 +9,10 @@ MedicationSchedule::MedicationSchedule(int dayOfWeek, const std::string& intakeT
         throw std::invalid_argument("Invalid day of week");
     }
 
+    validateIntakeTime(intakeTime);
+}
+
+void MedicationSchedule::validateIntakeTime(const std::string& intakeTime) {
     if (intakeTime.size() != 5 ||
         intakeTime[2] != ':') {
         throw std::invalid_argument("Invalid intake time format");

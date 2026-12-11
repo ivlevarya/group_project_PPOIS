@@ -6,7 +6,10 @@
 #include "../models/Medication.h"
 
 class Database;
-class Medication;
+struct MedicationWithId {
+    std::int64_t id;
+    Medication medication;
+};
 
 class MedicationRepository {
 private:
@@ -18,4 +21,8 @@ public:
     std::int64_t addMedication(const Medication& medication, std::int64_t patientId);
 
     std::vector<Medication> getMedicationsByPatientId(std::int64_t patientId);
+    std::vector<MedicationWithId> getMedicationCardsByPatientId(std::int64_t patientId);
+    bool updateMedicationCard(std::int64_t patientId, std::int64_t medicationId,
+                              const Medication& medication);
+    bool deleteMedication(std::int64_t patientId, std::int64_t medicationId);
 };
