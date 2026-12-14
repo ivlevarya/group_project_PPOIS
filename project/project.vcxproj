@@ -1,4 +1,4 @@
-<?xml version="1.0" encoding="utf-8"?>
+﻿<?xml version="1.0" encoding="utf-8"?>
 <Project DefaultTargets="Build" xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
   <ItemGroup Label="ProjectConfigurations">
     <ProjectConfiguration Include="Debug|Win32">
@@ -18,6 +18,55 @@
       <Platform>x64</Platform>
     </ProjectConfiguration>
   </ItemGroup>
+  <ItemGroup>
+    <ClCompile Include="database\Database.cpp" />
+    <ClCompile Include="external\sqlite\sqlite3.c" />
+    <ClCompile Include="main.cpp">
+      <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">false</ExcludedFromBuild>
+    </ClCompile>
+    <ClCompile Include="models\Analysis.cpp" />
+    <ClCompile Include="models\DailyMeasurement.cpp" />
+    <ClCompile Include="models\DoctorVisit.cpp" />
+    <ClCompile Include="models\MedicalCard.cpp" />
+    <ClCompile Include="models\MedicalRecord.cpp" />
+    <ClCompile Include="models\Medication.cpp" />
+    <ClCompile Include="models\MedicationSchedule.cpp" />
+    <ClCompile Include="models\Patient.cpp" />
+    <ClCompile Include="models\User.cpp" />
+    <ClCompile Include="repositories\AnalysisRepository.cpp" />
+    <ClCompile Include="repositories\DailyMeasurementRepository.cpp" />
+    <ClCompile Include="repositories\DoctorVisitRepository.cpp" />
+    <ClCompile Include="repositories\MedicationRepository.cpp" />
+    <ClCompile Include="repositories\PatientRepository.cpp" />
+    <ClCompile Include="services\PatientService.cpp" />
+    <ClCompile Include="repositories\UserRepository.cpp">
+      <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">false</ExcludedFromBuild>
+    </ClCompile>
+    <ClCompile Include="utils\DateUtils.cpp" />
+    <ClCompile Include="utils\ValidationUtils.cpp" />
+  </ItemGroup>
+  <ItemGroup>
+    <ClInclude Include="database\Database.h" />
+    <ClInclude Include="external\sqlite\sqlite3.h" />
+    <ClInclude Include="models\Analysis.h" />
+    <ClInclude Include="models\DailyMeasurement.h" />
+    <ClInclude Include="models\DoctorVisit.h" />
+    <ClInclude Include="models\MedicalCard.h" />
+    <ClInclude Include="models\MedicalRecord.h" />
+    <ClInclude Include="models\Medication.h" />
+    <ClInclude Include="models\MedicationSchedule.h" />
+    <ClInclude Include="models\Patient.h" />
+    <ClInclude Include="models\User.h" />
+    <ClInclude Include="repositories\AnalysisRepository.h" />
+    <ClInclude Include="repositories\DailyMeasurementRepository.h" />
+    <ClInclude Include="repositories\DoctorVisitRepository.h" />
+    <ClInclude Include="repositories\MedicationRepository.h" />
+    <ClInclude Include="repositories\PatientRepository.h" />
+    <ClInclude Include="services\PatientService.h" />
+    <ClInclude Include="repositories\UserRepositiry.h" />
+    <ClInclude Include="utils\DateUtils.h" />
+    <ClInclude Include="utils\ValidationUtils.h" />
+  </ItemGroup>
   <PropertyGroup Label="Globals">
     <VCProjectVersion>17.0</VCProjectVersion>
     <Keyword>Win32Proj</Keyword>
@@ -29,26 +78,26 @@
   <PropertyGroup Condition="'$(Configuration)|$(Platform)'=='Debug|Win32'" Label="Configuration">
     <ConfigurationType>Application</ConfigurationType>
     <UseDebugLibraries>true</UseDebugLibraries>
-    <PlatformToolset>v143</PlatformToolset>
+    <PlatformToolset>v145</PlatformToolset>
     <CharacterSet>Unicode</CharacterSet>
   </PropertyGroup>
   <PropertyGroup Condition="'$(Configuration)|$(Platform)'=='Release|Win32'" Label="Configuration">
     <ConfigurationType>Application</ConfigurationType>
     <UseDebugLibraries>false</UseDebugLibraries>
-    <PlatformToolset>v143</PlatformToolset>
+    <PlatformToolset>v145</PlatformToolset>
     <WholeProgramOptimization>true</WholeProgramOptimization>
     <CharacterSet>Unicode</CharacterSet>
   </PropertyGroup>
   <PropertyGroup Condition="'$(Configuration)|$(Platform)'=='Debug|x64'" Label="Configuration">
     <ConfigurationType>Application</ConfigurationType>
     <UseDebugLibraries>true</UseDebugLibraries>
-    <PlatformToolset>v143</PlatformToolset>
+    <PlatformToolset>v145</PlatformToolset>
     <CharacterSet>Unicode</CharacterSet>
   </PropertyGroup>
   <PropertyGroup Condition="'$(Configuration)|$(Platform)'=='Release|x64'" Label="Configuration">
     <ConfigurationType>Application</ConfigurationType>
     <UseDebugLibraries>false</UseDebugLibraries>
-    <PlatformToolset>v143</PlatformToolset>
+    <PlatformToolset>v145</PlatformToolset>
     <WholeProgramOptimization>true</WholeProgramOptimization>
     <CharacterSet>Unicode</CharacterSet>
   </PropertyGroup>
@@ -102,6 +151,7 @@
       <SDLCheck>true</SDLCheck>
       <PreprocessorDefinitions>_DEBUG;_CONSOLE;%(PreprocessorDefinitions)</PreprocessorDefinitions>
       <ConformanceMode>true</ConformanceMode>
+      <LanguageStandard>stdcpp17</LanguageStandard>
     </ClCompile>
     <Link>
       <SubSystem>Console</SubSystem>
@@ -122,9 +172,6 @@
       <GenerateDebugInformation>true</GenerateDebugInformation>
     </Link>
   </ItemDefinitionGroup>
-  <ItemGroup>
-    <ClCompile Include="project.cpp" />
-  </ItemGroup>
   <Import Project="$(VCTargetsPath)\Microsoft.Cpp.targets" />
   <ImportGroup Label="ExtensionTargets">
   </ImportGroup>
