@@ -3,7 +3,8 @@ from typing import Annotated, Literal
 from urllib.parse import quote
 
 from argon2 import PasswordHasher
-from fastapi import FastAPI, HTTPException, Depends, File, Form, Path as PathParam, Response, UploadFile
+from fastapi import FastAPI, HTTPException, Depends, File, Form, Path as PathParam, Request, Response, UploadFile
+from fastapi.responses import FileResponse
 from fastapi.security import HTTPBearer, HTTPAuthorizationCredentials
 from pydantic import BaseModel, EmailStr, Field, FiniteFloat, StringConstraints, model_validator
 import os
@@ -16,6 +17,14 @@ from dotenv import load_dotenv
 from api import medspase_core
 
 app = FastAPI(title="MedSpase", version="0.1.0")
+START_PAGE = Path(__file__).resolve().parents[1] / "frotended" / "start.html"
+
+
+@app.get("/", include_in_schema=False)
+def start_page():
+    return FileResponse(START_PAGE)
+
+
 @app.get("/health", tags=["System"])
 def health_check():
     return {
@@ -24,6 +33,8 @@ def health_check():
     }
 
 bearer_scheme = HTTPBearer(auto_error=False)
+SESSION_COOKIE = "medspace_session"
+SESSION_DURATION = timedelta(minutes=45)
 
 DB_PATH = str(
     Path(__file__).resolve().parents[1]
@@ -116,71 +127,91 @@ def authenticate_user(email: str, password: str):
     return user
 
 
+def require_login(request: LoginRequest):
+    user = authenticate_user(str(request.email).lower(), request.password)
+    if user is None:
+        raise HTTPException(status_code=401, detail="Invalid email or password")
+    return user
+
+
+def create_access_token(user_id: int) -> str:
+    return jwt.encode(
+        {"sub": str(user_id), "exp": datetime.now(timezone.utc) + SESSION_DURATION},
+        JWT_SECRET,
+        algorithm="HS256",
+    )
+
+
 @app.post("/auth/login")
 def login(request: LoginRequest):
+    user = require_login(request)
+    return {"access_token": create_access_token(user["id"]), "token_type": "bearer"}
 
-    user = authenticate_user(str(request.email).lower(), request.password)
 
-    if user is None:
-        raise HTTPException(
-            status_code=401,
-            detail="Invalid email or password"
-        )
+def require_same_origin(request: Request):
+    origin = f"{request.url.scheme}://{request.url.netloc}"
+    if request.headers.get("origin") != origin:
+        raise HTTPException(status_code=403, detail="Invalid request origin")
 
-    expires_at = (
-        datetime.now(timezone.utc)
-        + timedelta(minutes=45)
+
+@app.post("/auth/session", status_code=204, response_class=Response, tags=["Auth"])
+def sign_in_browser(credentials: LoginRequest, request: Request):
+    require_same_origin(request)
+    user = require_login(credentials)
+    response = Response(status_code=204)
+    response.set_cookie(
+        SESSION_COOKIE,
+        create_access_token(user["id"]),
+        max_age=int(SESSION_DURATION.total_seconds()),
+        httponly=True,
+        secure=request.url.scheme == "https",
+        samesite="lax",
     )
-
-    token = jwt.encode(
-        {
-            "sub": str(user["id"]),
-            "exp": expires_at
-        },
-        JWT_SECRET,
-        algorithm="HS256"
-    )
-
-    return {
-        "access_token": token,
-        "token_type": "bearer"
-    }
+    return response
 
 
+@app.post("/auth/logout", status_code=204, response_class=Response, tags=["Auth"])
+def sign_out_browser(request: Request):
+    require_same_origin(request)
+    response = Response(status_code=204)
+    response.delete_cookie(SESSION_COOKIE, httponly=True, secure=request.url.scheme == "https", samesite="lax")
+    return response
 
 
 def get_authenticated_user_id(
-    credentials: HTTPAuthorizationCredentials | None = Depends(bearer_scheme)) -> int:
+    request: Request,
+    credentials: HTTPAuthorizationCredentials | None = Depends(bearer_scheme),
+) -> int:
+    token = None
+    if credentials is not None:
+        token = credentials.credentials
+    elif "authorization" not in request.headers:
+        token = request.cookies.get(SESSION_COOKIE)
+        if token and request.method not in ("GET", "HEAD", "OPTIONS"):
+            require_same_origin(request)
 
-    if credentials is None:
+    if not token:
         raise HTTPException(
             status_code=401,
             detail="Authentication required",
-            headers={"WWW-Authenticate": "Bearer"}
+            headers={"WWW-Authenticate": "Bearer"},
         )
 
     try:
         payload = jwt.decode(
-            credentials.credentials,
-            JWT_SECRET,
-            algorithms=["HS256"],
-            options={"require": ["sub", "exp"]}
+            token, JWT_SECRET, algorithms=["HS256"], options={"require": ["sub", "exp"]}
         )
-
         user_id = int(payload["sub"])
-
         if user_id <= 0:
             raise ValueError("Invalid user ID")
-
-    except (jwt.InvalidTokenError, ValueError, TypeError):
+    except (jwt.InvalidTokenError, ValueError, TypeError) as exc:
         raise HTTPException(
             status_code=401,
             detail="Invalid or expired token",
-            headers={"WWW-Authenticate": "Bearer"}
-        )
+            headers={"WWW-Authenticate": "Bearer"},
+        ) from exc
 
     return user_id
-
 
 
 @app.get("/auth/me")
