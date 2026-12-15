@@ -158,7 +158,9 @@
     }
 
     .nav-btn.active { background: var(--accent-periwinkle); }
+    .nav-btn:disabled { opacity: 0.55; cursor: default; }
     .settings-btn { background: var(--accent-periwinkle); }
+    .logout-btn { margin-top: 8px; }
 
     .sidebar:hover .nav-btn,
     .sidebar:focus-within .nav-btn { background: transparent; }
@@ -578,6 +580,13 @@
       justify-content: center;
       text-decoration: none;
     }
+
+    .preview-details, .preview-file { display: grid; gap: 10px; }
+    .preview-file:empty { display: none; }
+    #examLayout[hidden], .profile-panel[hidden], .form-group[hidden] { display: none; }
+    .exam-status { color: var(--text-muted); font-size: 14px; margin: 8px 0 0; min-height: 1.5em; }
+    .exam-card button:disabled { cursor: default; }
+    .btn:disabled, .btn-plan:disabled { opacity: 0.65; cursor: default; }
 
     @media (max-width: 900px) {
       .exam-layout { grid-template-columns: minmax(0, 1fr); }
@@ -1118,7 +1127,7 @@
       .profile-panel, .profile-panel:hover, .profile-panel:focus-within {
         position: static;
         width: 100%;
-        margin-top: 16px;
+        margin-bottom: 16px;
         contain: none;
       }
       .pp-full { display: none; }
@@ -1148,7 +1157,7 @@
   <!-- LEFT SIDEBAR -->
     <aside class="sidebar" aria-label="Навигация">
     <div class="sidebar-top">
-      <a class="brand-row" href="main page.html" title="MedSpace">
+      <a class="brand-row" href="/app" title="MedSpace">
         <div class="brand-icon">
           <svg width="26" height="26" viewBox="0 0 24 24" fill="#1B2541">
             <path d="M12 21.35l-1.45-1.32C5.4 15.36 2 12.28 2 8.5 2 5.42 4.42 3 7.5 3c1.74 0 3.41.81 4.5 2.09C13.09 3.81 14.76 3 16.5 3 19.58 3 22 5.42 22 8.5c0 3.78-3.4 6.86-8.55 11.54L12 21.35z"/>
@@ -1162,7 +1171,7 @@
       </a>
 
       <nav class="nav-group">
-        <a class="nav-btn" href="main page.html" aria-label="Главная">
+        <a class="nav-btn" href="/app" aria-label="Главная">
           <span class="nav-icon-wrap">
             <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
               <rect x="3" y="3" width="7" height="7" rx="1"/>
@@ -1174,7 +1183,7 @@
           <span class="nav-label">Главная</span>
         </a>
 
-        <a class="nav-btn" href="pills.html" aria-label="Лекарства">
+        <button type="button" class="nav-btn" disabled aria-label="Лекарства">
           <span class="nav-icon-wrap">
             <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
               <path d="M10.5 20.5L3.5 13.5a4.95 4.95 0 1 1 7-7l7 7a4.95 4.95 0 1 1-7 7z"/>
@@ -1182,9 +1191,9 @@
             </svg>
           </span>
           <span class="nav-label">Лекарства</span>
-        </a>
+        </button>
 
-        <a class="nav-btn active" href="analyses.html" aria-current="page" aria-label="Анализы">
+        <a class="nav-btn active" href="/app/analyses" aria-current="page" aria-label="Анализы">
           <span class="nav-icon-wrap">
             <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
               <path d="M9 3h6"/>
@@ -1194,7 +1203,7 @@
           <span class="nav-label">Анализы</span>
         </a>
 
-        <a class="nav-btn" href="#" aria-label="Врачи и визиты">
+        <button type="button" class="nav-btn" disabled aria-label="Врачи и визиты">
           <span class="nav-icon-wrap">
             <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
               <path d="M4.8 2.3A.3.3 0 1 0 5 2H4a2 2 0 0 0-2 2v5a6 6 0 0 0 6 6v0a6 6 0 0 0 6-6V4a2 2 0 0 0-2-2h-1a.2.2 0 1 0 .3.3"/>
@@ -1203,7 +1212,7 @@
             </svg>
           </span>
           <span class="nav-label">Врачи и визиты</span>
-        </a>
+        </button>
       </nav>
     </div>
 
@@ -1220,7 +1229,20 @@
         </div>
         <span class="settings-arrow">&#8250;</span>
       </button>
+      <button type="button" class="nav-btn logout-btn" id="logoutButton" aria-label="Выйти" title="Выйти">
+        <span class="nav-icon-wrap" aria-hidden="true">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <path d="M10 17l5-5-5-5m5 5H3m12-8h4a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-4"/>
+          </svg>
+        </span>
+        <span class="nav-label">Выйти</span>
+      </button>
     </div>
+  </aside>
+
+  <aside class="profile-panel" aria-label="Профили" hidden>
+    <div class="pp-mini" id="ppMini"></div>
+    <div class="pp-full" id="ppFull"></div>
   </aside>
 
 <!-- MAIN CONTENT -->
@@ -1228,9 +1250,10 @@
     <header class="page-header">
       <h1 class="hero-title">Результаты обследований.</h1>
       <p class="hero-sub">Здесь можно запланировать обследования и посмотреть их результаты</p>
+      <p class="exam-status" id="examStatus" role="status">Загрузка профилей…</p>
     </header>
 
-    <div class="exam-layout">
+    <div class="exam-layout" id="examLayout" hidden>
     <div class="exam-content">
       <section class="group" id="groupPlan">
         <button type="button" class="group-toggle" aria-expanded="true">
@@ -1239,7 +1262,7 @@
         </button>
         <div class="group-body">
           <div class="group-body" id="planList"></div>
-          <button type="button" class="btn-plan" id="btnPlan">+ Запланировать</button>
+          <button type="button" class="btn-plan" id="btnPlan" disabled>+ Запланировать</button>
         </div>
       </section>
 
@@ -1259,37 +1282,44 @@
         <h2 id="examStatsTitle">Статистика</h2>
         <div class="exam-stats-grid" aria-live="polite">
           <div class="exam-stat">
-            <span class="exam-stat-value" id="completedCount">0</span>
+            <span class="exam-stat-value" id="completedCount">—</span>
             <span class="exam-stat-label" id="completedLabel"></span>
           </div>
           <div class="exam-stat">
-            <span class="exam-stat-value" id="plannedCount">0</span>
+            <span class="exam-stat-value" id="plannedCount">—</span>
             <span class="exam-stat-label">Запланировано</span>
           </div>
         </div>
       </section>
-      <aside class="preview-panel" id="previewPanel" aria-label="Просмотр обследования"></aside>
+      <aside class="preview-panel" id="previewPanel" aria-label="Просмотр обследования">
+        <h2>Просмотр результата</h2>
+        <div class="preview-details" id="previewDetails"></div>
+        <div class="preview-file" id="previewFile"></div>
+      </aside>
     </div>
     </div>
   </div>
-  <input type="file" id="fileInput" hidden>
-  <!-- PROFILE PANEL (select only, no add) -->
-  <aside class="profile-panel" aria-label="Профили">
-    <div class="pp-mini" id="ppMini"></div>
-    <div class="pp-full" id="ppFull"></div>
-  </aside>
+  <input type="file" id="fileInput" accept="application/pdf,.pdf" hidden>
 
 <!-- PLAN DIALOG -->
-  <dialog class="med-dialog" id="examDialog">
+  <dialog class="med-dialog" id="examDialog" aria-labelledby="examDialogTitle">
     <h2 id="examDialogTitle">Запланировать обследование</h2>
     <form id="examForm">
       <div class="form-group">
         <label class="form-label" for="examName">Название</label>
-        <input class="form-input" id="examName" type="text" placeholder="Введите название обследования или анализа" autocomplete="off">
+        <input class="form-input" id="examName" type="text" placeholder="Введите название обследования или анализа" autocomplete="off" required>
       </div>
       <div class="form-group">
-        <label class="form-label" for="examNote">Заметка</label>
-        <input class="form-input" id="examNote" type="text" placeholder="Сдать до" autocomplete="off">
+        <label class="form-label" for="examDueDate">Сдать до</label>
+        <input class="form-input" id="examDueDate" type="date" required>
+      </div>
+      <div class="form-group">
+        <label class="form-label" for="examNote">Заметка (необязательно)</label>
+        <textarea class="form-input" id="examNote"></textarea>
+      </div>
+      <div class="form-group" id="examResultGroup" hidden>
+        <label class="form-label" for="examResult">Заметка к результату</label>
+        <textarea class="form-input" id="examResult"></textarea>
       </div>
       <div class="form-error" id="examError" role="alert"></div>
       <div class="form-actions">
@@ -1300,463 +1330,485 @@
     </form>
   </dialog>
 
-  <dialog class="med-dialog" id="resultDialog" aria-labelledby="resultDialogTitle">
-    <h2 id="resultDialogTitle">Хотите добавить заметку к результату?</h2>
-    <form id="resultForm">
-      <div class="form-group">
-        <label class="form-label" for="resultNote">Заметка к результату (необязательно)</label>
-        <textarea class="form-input" id="resultNote" placeholder="Например: комментарий к результату"></textarea>
-      </div>
-      <div class="form-error" id="resultError" role="alert"></div>
-      <div class="form-actions">
-        <button type="button" class="btn btn-ghost" id="resultCancel">Отмена</button>
-        <button type="submit" class="btn btn-primary" id="resultSave">Сохранить результат</button>
-      </div>
-    </form>
-  </dialog>
-
   <script>
-    const STORE_KEY = 'medspace-data-v1';
+    const profilesPanel = document.querySelector('.profile-panel');
+    const layout = document.getElementById('examLayout');
+    const statusMessage = document.getElementById('examStatus');
+    const planButton = document.getElementById('btnPlan');
+    const planList = document.getElementById('planList');
+    const historyList = document.getElementById('historyList');
+    const search = document.getElementById('historySearch');
+    const previewPanel = document.getElementById('previewPanel');
+    const previewDetails = document.getElementById('previewDetails');
+    const previewFile = document.getElementById('previewFile');
+    const examDialog = document.getElementById('examDialog');
+    const examForm = document.getElementById('examForm');
+    const examName = document.getElementById('examName');
+    const examDueDate = document.getElementById('examDueDate');
+    const examNote = document.getElementById('examNote');
+    const examResult = document.getElementById('examResult');
+    const examDelete = document.getElementById('examDelete');
+    const examError = document.getElementById('examError');
+    const fileInput = document.getElementById('fileInput');
+    const logoutButton = document.getElementById('logoutButton');
+    const lists = new Map();
+    const savingExams = new Set();
+    const FRESH_FOR_MS = 30_000;
+    const MAX_PDF_BYTES = 10 * 1024 * 1024;
+    const CHECK_ICON = '<svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="m5 12 5 5 9-10"/></svg>';
 
-    const DEFAULT_STATE = {
-      activeId: 'p1',
-      profiles: [
-        { id: 'p1', last: 'Егорченкова', first: 'Анастасия', middle: 'Дмитриевна', age: 43, height: 168, weight: 61 },
-        { id: 'p2', last: 'Егорченков', first: 'Сергей', middle: '', age: null, height: null, weight: null },
-        { id: 'p3', last: 'Егорченкова', first: 'Кира', middle: '', age: null, height: null, weight: null },
-        { id: 'p4', last: 'Егорченков', first: 'Мирослав', middle: '', age: null, height: null, weight: null }
-      ],
-      entries: {},
-      meds: {},
-      exams: {},
-      monthFilter: null,
-      customMetrics: []
-    };
+    let profiles = [];
+    let activePatientId;
+    let preferencesKey;
+    let listRequest;
+    let selectedExamId = null;
+    let shownFileKey = null;
+    let editingExam = null;
+    let uploadTarget = null;
 
-    function loadState() {
-      try {
-        const saved = JSON.parse(localStorage.getItem(STORE_KEY));
-        if (saved && Array.isArray(saved.profiles) && saved.profiles.length) {
-          if (!saved.meds) saved.meds = {};
-          if (!saved.exams) saved.exams = {};
-          return saved;
-        }
-      } catch (e) {}
-      return JSON.parse(JSON.stringify(DEFAULT_STATE));
+    function esc(value) {
+      return String(value ?? '').replace(/[&<>"']/g, char =>
+        ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[char]));
     }
 
-    function saveState() {
-      try {
-        localStorage.setItem(STORE_KEY, JSON.stringify(state));
-        return true;
-      } catch (e) {
-        console.error('Не удалось сохранить данные', e);
-        alert('Не удалось сохранить данные в браузере. Проверьте доступность и свободное место в хранилище.');
-        return false;
+    async function api(path, options = {}) {
+      const response = await fetch(path, { cache: 'no-store', ...options });
+      if (response.status === 401) location.replace('/#login');
+      if (!response.ok) {
+        const error = new Error('Analysis request failed');
+        error.status = response.status;
+        throw error;
       }
+      return response.status === 204 ? null : response.json();
     }
 
-    const state = loadState();
-
-    function formatDate(d) {
-      return `${String(d.getDate()).padStart(2, '0')}.${String(d.getMonth() + 1).padStart(2, '0')}.${d.getFullYear()}`;
+    function json(method, data) {
+      return { method, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(data) };
     }
 
-    function activeProfile() {
-      return state.profiles.find(p => p.id === state.activeId) || state.profiles[0];
+    function analysesPath(patientId) {
+      return `/patients/${patientId}/analyses`;
     }
 
-    function activeExams() {
-      return state.exams[state.activeId] || (state.exams[state.activeId] = []);
+    function today() {
+      const date = new Date();
+      return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
     }
 
-    function ensureDemoExams() {
-      if (state.exams[state.activeId]) return;
-      state.exams[state.activeId] = [
-        { id: 'e1', name: 'Общий анализ крови', note: 'Сдать до 15.12', status: 'plan', createdAt: Date.now() },
-        { id: 'e2', name: 'ТТГ и Т4 свободный', note: 'Сдать до 15.12', status: 'plan', createdAt: Date.now() - 1000 },
-        { id: 'e3', name: 'Биохимический анализ крови', note: '', status: 'done', date: '04.12.2026', createdAt: Date.now() - 2000 }
-      ];
-      saveState();
+    function formatDate(value) {
+      return value ? value.split('-').reverse().join('.') : '';
     }
-    /* ---------- Profiles (select only) ---------- */
-    const initials = p => ((p.last || '?')[0] + (p.first || '')[0]).toUpperCase();
-    const fullName = p => [p.last, p.first, p.middle].filter(Boolean).join(' ');
-    const stat = v => (v === null || v === '' || v === undefined) ? '—' : String(v);
 
-    function selectProfile(id) {
-      selectedExamId = null;
-      state.activeId = id;
-      saveState();
-      ensureDemoExams();
-      renderProfiles();
-      renderAll();
+    function preferences() {
+      try { return JSON.parse(localStorage.getItem(preferencesKey)) || {}; }
+      catch { return {}; }
+    }
+
+    function profileName(profile) {
+      return [profile.last_name, profile.first_name, profile.middle_name].filter(Boolean).join(' ') || profile.name;
+    }
+
+    function initials(profile) {
+      const words = profileName(profile).split(/\s+/);
+      return words.slice(0, 2).map(word => word[0]).join('').toUpperCase();
     }
 
     function renderProfiles() {
-      const act = activeProfile();
-      const others = state.profiles.filter(p => p.id !== act.id);
-
-      const miniBtn = (p, cls) => `
-        <button type="button" class="mini-avatar${cls}"
-                title="${esc(fullName(p))}" aria-label="${esc(fullName(p))}"
-                onclick="selectProfile('${p.id}')">${esc(initials(p))}</button>`;
-
-      document.getElementById('ppMini').innerHTML =
-        miniBtn(act, ' active') +
-        others.map(p => miniBtn(p, '')).join('');
-
+      const active = profiles.find(profile => profile.id === activePatientId);
+      const others = profiles.filter(profile => profile !== active);
+      const label = profile => esc(profileName(profile));
+      const avatar = profile => esc(initials(profile));
+      document.getElementById('ppMini').innerHTML = [active, ...others].map(profile => `
+        <button type="button" class="mini-avatar${profile === active ? ' active' : ''}"
+                data-patient-id="${profile.id}" aria-pressed="${profile === active}"
+                title="${label(profile)}" aria-label="${label(profile)}">${avatar(profile)}</button>`).join('');
       document.getElementById('ppFull').innerHTML = `
         <div class="pp-card">
-          <div class="pp-avatar">${esc(initials(act))}</div>
-          <div class="pp-name">${esc(fullName(act))}</div>
+          <div class="pp-avatar">${avatar(active)}</div>
+          <div class="pp-name">${label(active)}</div>
           <div class="pp-stats">
-            <div class="pp-stat"><span>Возраст</span><b>${stat(act.age)}</b></div>
-            <div class="pp-stat"><span>Рост</span><b>${stat(act.height)}</b></div>
-            <div class="pp-stat"><span>Вес</span><b>${stat(act.weight)}</b></div>
+            <div class="pp-stat"><span>Возраст</span><b>${esc(active.age ?? '—')}</b></div>
+            <div class="pp-stat"><span>Рост</span><b>${esc(active.height_cm ?? '—')}</b></div>
+            <div class="pp-stat"><span>Вес</span><b>${esc(active.weight_kg ?? '—')}</b></div>
           </div>
         </div>
-        <div class="pp-label">Профили семьи</div>
+        ${others.length ? '<div class="pp-label">Профили семьи</div>' : ''}
         <div class="pp-list">
-          ${others.map(p => `
-            <button type="button" class="pp-item" onclick="selectProfile('${p.id}')">
-              <span class="mini-avatar">${esc(initials(p))}</span>
-              <span>${esc([p.last, p.first].join(' '))}</span>
+          ${others.map(profile => `
+            <button type="button" class="pp-item" data-patient-id="${profile.id}">
+              <span class="mini-avatar" aria-hidden="true">${avatar(profile)}</span>
+              <span>${label(profile)}</span>
             </button>`).join('')}
-        </div>
-        <p class="pp-note">Добавление профилей доступно на главной странице</p>`;
+        </div>`;
     }
 
-    function esc(v) {
-      return String(v ?? '').replace(/[&<>"']/g, c =>
-        ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+    profilesPanel.addEventListener('click', event => {
+      const button = event.target.closest('[data-patient-id]');
+      const profile = button && profiles.find(item => String(item.id) === button.dataset.patientId);
+      if (!profile || profile.id === activePatientId) return;
+      activePatientId = profile.id;
+      selectedExamId = null;
+      uploadTarget = null;
+      try {
+        localStorage.setItem(preferencesKey, JSON.stringify({ ...preferences(), activeId: `patient-${profile.id}` }));
+      } catch {}
+      renderProfiles();
+      loadExams();
+    });
+
+    function examsFor(patientId = activePatientId) {
+      return lists.get(patientId)?.exams ?? [];
     }
 
-    function activeExamsById(id) { return activeExams().find(e => e.id === id); }
+    function findExam(id, patientId = activePatientId) {
+      return examsFor(patientId).find(exam => String(exam.id) === String(id));
+    }
 
-    let selectedExamId = null;
-    let previewUrl = null;
-
-    const CHECK_SVG = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="m5 12 5 5 9-10"/></svg>';
-
-    function examCard(e) {
-      const done = e.status === 'done';
-      const hasFile = !!e.file;
-      const fileBtn = done
-        ? `<button type="button" class="btn-file" data-act="${hasFile ? 'select' : 'upload'}" data-id="${esc(e.id)}">${hasFile ? 'Посмотреть файл' : 'Загрузить файл'}</button>`
-        : `<button type="button" class="btn-file" data-act="upload" data-id="${esc(e.id)}">Загрузить файл</button>`;
-      const check = done
-        ? `<span class="exam-check static">${CHECK_SVG}</span>`
-        : `<button type="button" class="exam-check" data-act="done" data-id="${esc(e.id)}" aria-label="Отметить пройденным" title="Отметить пройденным"></button>`;
-      const meta = done ? esc(e.date || '') : esc(e.note || '');
+    function examCard(exam) {
+      const done = exam.status === 'completed';
+      const selected = exam.id === selectedExamId;
+      const fileAction = exam.attachment_file_name ? 'select' : 'upload';
+      const fileLabel = exam.attachment_file_name ? 'Посмотреть файл' : 'Загрузить PDF';
+      const meta = done ? formatDate(exam.completed_date) : exam.due_date ? `Сдать до ${formatDate(exam.due_date)}` : '';
+      const saving = savingExams.has(exam.id);
+      const disabled = saving ? 'disabled' : '';
       return `
-        <article class="exam-card${e.id === selectedExamId ? ' selected' : ''}" data-card-id="${esc(e.id)}">
+        <article class="exam-card${selected ? ' selected' : ''}" data-card-id="${exam.id}" aria-busy="${saving}">
           <div class="exam-row">
-            ${check}
-            <button type="button" class="exam-name" data-act="select" data-id="${esc(e.id)}" title="Посмотреть обследование">${esc(e.name)}</button>
-            <button type="button" class="exam-edit" data-act="edit" data-id="${esc(e.id)}" aria-label="Редактировать ${esc(e.name)}" title="Редактировать">✎</button>
-            ${fileBtn}
+            ${done ? `<span class="exam-check static" aria-label="Завершено">${CHECK_ICON}</span>` :
+              `<button type="button" class="exam-check" data-act="done" aria-label="Отметить пройденным" title="Отметить пройденным" ${disabled}></button>`}
+            <button type="button" class="exam-name" data-act="select" title="Посмотреть обследование" ${disabled}>${esc(exam.name)}</button>
+            <button type="button" class="exam-edit" data-act="edit" aria-label="Редактировать ${esc(exam.name)}" title="Редактировать" ${disabled}>✎</button>
+            <button type="button" class="btn-file" data-act="${fileAction}" ${disabled}>${fileLabel}</button>
           </div>
-          ${meta ? `<div class="exam-meta"><span class="exam-meta-text">${meta}</span></div>` : ''}
-          ${done && e.note ? `<div class="exam-note">${esc(e.note)}</div>` : ''}
-          ${done && e.resultNote ? `<div class="exam-note"><strong>Заметка к результату:</strong> ${esc(e.resultNote)}</div>` : ''}
+          ${meta ? `<div class="exam-meta"><span class="exam-meta-text">${esc(meta)}</span></div>` : ''}
+          ${exam.note ? `<div class="exam-note">${esc(exam.note)}</div>` : ''}
+          ${done && exam.result ? `<div class="exam-note"><strong>Заметка к результату:</strong> ${esc(exam.result)}</div>` : ''}
         </article>`;
     }
 
-    function renderAll() {
-      const sorted = activeExams().slice().sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
-      const plan = sorted.filter(e => e.status !== 'done');
-      document.getElementById('planList').innerHTML =
-        plan.length ? plan.map(examCard).join('') : '<div class="group-empty">Нет запланированных обследований</div>';
-      const year = new Date().getFullYear();
-      const completed = sorted.filter(e => e.status === 'done' &&
-        typeof e.date === 'string' && /^\d{2}\.\d{2}\.\d{4}$/.test(e.date) &&
-        Number(e.date.slice(-4)) === year);
-      document.getElementById('completedLabel').textContent = `Сдано в ${year} году`;
-      document.getElementById('completedCount').textContent = completed.length;
-      document.getElementById('plannedCount').textContent = plan.length;
-      renderHistory();
-      renderPreview();
-    }
-
     function renderHistory() {
-      const query = document.getElementById('historySearch').value.trim().toLocaleLowerCase('ru');
-      const done = activeExams().filter(e => e.status === 'done')
-        .sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
-      const matches = done.filter(e => e.name.toLocaleLowerCase('ru').includes(query));
-      document.getElementById('historyList').innerHTML =
-        matches.length ? matches.map(examCard).join('') :
-          `<div class="group-empty">${done.length ? 'Ничего не найдено' : 'История обследований пуста'}</div>`;
+      const list = lists.get(activePatientId);
+      if (!list) { historyList.replaceChildren(); return; }
+      const query = search.value.trim().toLocaleLowerCase('ru');
+      const completed = list.exams.filter(exam => exam.status === 'completed')
+        .sort((a, b) => (b.completed_date ?? '').localeCompare(a.completed_date ?? '') || b.id - a.id);
+      const filtered = completed.filter(exam => exam.name.toLocaleLowerCase('ru').includes(query));
+      historyList.innerHTML = filtered.length ? filtered.map(examCard).join('') :
+        `<div class="group-empty">${completed.length ? 'Ничего не найдено' : 'История обследований пуста'}</div>`;
     }
 
-    function renderPreview() {
-      const panel = document.getElementById('previewPanel');
-      if (previewUrl) {
-        URL.revokeObjectURL(previewUrl);
-        previewUrl = null;
-      }
-      const exam = selectedExamId && activeExamsById(selectedExamId);
+    function renderExams() {
+      const list = lists.get(activePatientId);
+      const year = today().slice(0, 4);
+      const planned = (list?.exams || []).filter(exam => exam.status === 'planned')
+        .sort((a, b) => (a.due_date ?? '').localeCompare(b.due_date ?? '') || b.id - a.id);
+      planList.innerHTML = !list ? '' : planned.length ? planned.map(examCard).join('') :
+        '<div class="group-empty">Нет запланированных обследований</div>';
+      document.getElementById('completedLabel').textContent = `Сдано в ${year} году`;
+      document.getElementById('completedCount').textContent = list
+        ? list.exams.filter(exam => exam.status === 'completed' && exam.completed_date?.slice(0, 4) === year).length : '—';
+      document.getElementById('plannedCount').textContent = list ? planned.length : '—';
+      planButton.disabled = !list;
+      renderHistory();
+    }
+
+    function renderPreview(forceFile = false) {
+      const exam = findExam(selectedExamId);
       if (!exam) {
-        selectedExamId = null;
-        panel.innerHTML = `
-          <h2>Просмотр результата</h2>
-          <p class="preview-message">Выберите обследование из списка, чтобы посмотреть прикреплённый результат или заметки.</p>
-          <div class="preview-actions"><button type="button" class="btn btn-primary" id="previewUpload">Загрузить файл</button></div>
-          <p class="preview-message" id="previewHint" role="status"></p>`;
+        previewDetails.innerHTML = '<p class="preview-message">Выберите обследование в списке.</p>';
+        previewFile.replaceChildren();
+        shownFileKey = null;
         return;
       }
-
-      let fileContent = '<p class="preview-message">Файл не загружен.</p>';
-      if (exam.file) {
-        try {
-          const match = /^data:([^;,]*)(?:;[^,]*)?;base64,([\s\S]*)$/.exec(exam.file.data);
-          if (!match) throw new Error('Неверный формат файла');
-          const type = match[1].toLowerCase();
-          const supported = type === 'application/pdf' || ['image/jpeg', 'image/png', 'image/gif', 'image/webp'].includes(type);
-          const bytes = Uint8Array.from(atob(match[2]), char => char.charCodeAt(0));
-          previewUrl = URL.createObjectURL(new Blob([bytes], { type: supported ? type : 'application/octet-stream' }));
-          const media = type === 'application/pdf'
-            ? `<iframe class="preview-media" src="${previewUrl}" title="Предпросмотр PDF"></iframe>`
-            : supported ? `<img class="preview-media" src="${previewUrl}" alt="Предпросмотр результата">`
-              : '<p class="preview-message">Предпросмотр этого формата недоступен. Скачайте файл для просмотра.</p>';
-          fileContent = `
-            <p class="preview-filename">${esc(exam.file.name)}</p>
-            ${media}
-            <div class="preview-actions"><a class="btn btn-primary" href="${previewUrl}" download="${esc(exam.file.name)}">Скачать</a></div>`;
-        } catch (error) {
-          console.error('Не удалось открыть файл обследования', error);
-          fileContent = '<p class="preview-message" role="alert">Не удалось открыть сохранённый файл. Загрузите его заново.</p>';
-        }
-      }
-      panel.innerHTML = `
-        <h2>Просмотр результата</h2>
+      previewDetails.innerHTML = `
         <h3>${esc(exam.name)}</h3>
         ${exam.note ? `<p class="preview-note"><strong>Заметка:</strong> ${esc(exam.note)}</p>` : ''}
-        ${exam.resultNote ? `<p class="preview-note"><strong>Заметка к результату:</strong> ${esc(exam.resultNote)}</p>` : ''}
-        ${!exam.note && !exam.resultNote ? '<p class="preview-note">Заметок нет.</p>' : ''}
-        ${fileContent}
-        <div class="preview-actions"><button type="button" class="btn btn-primary" id="previewUpload">${exam.file ? 'Заменить файл' : 'Загрузить файл'}</button></div>`;
+        ${exam.result ? `<p class="preview-note"><strong>Результат:</strong> ${esc(exam.result)}</p>` : ''}`;
+      const fileName = exam.attachment_file_name;
+      const fileKey = `${activePatientId}:${exam.id}:${fileName ?? ''}`;
+      if (!forceFile && fileKey === shownFileKey) return;
+      shownFileKey = fileKey;
+      const filePath = `${analysesPath(activePatientId)}/${exam.id}/attachment`;
+      previewFile.innerHTML = `
+        ${fileName ? `<p class="preview-filename">${esc(fileName)}</p>
+          <iframe class="preview-media" src="${filePath}?download=false" title="Предпросмотр PDF"></iframe>` :
+          '<p class="preview-message">Файл результата ещё не загружен.</p>'}
+        <div class="preview-actions">
+          ${fileName ? `<a class="btn btn-primary" href="${filePath}">Скачать PDF</a>` : ''}
+        <button type="button" class="btn ${fileName ? 'btn-ghost' : 'btn-primary'}" id="previewUpload"
+                ${savingExams.has(exam.id) ? 'disabled' : ''}>
+            ${fileName ? 'Заменить PDF' : 'Загрузить PDF'}
+          </button>
+        </div>`;
     }
 
-    function selectExam(id) {
+    function selectExam(id, scroll = false) {
       selectedExamId = id;
-      renderAll();
-      if (window.matchMedia('(max-width: 900px)').matches) {
-        document.getElementById('previewPanel').scrollIntoView({ behavior: 'smooth', block: 'start' });
+      document.querySelectorAll('[data-card-id]').forEach(card => {
+        card.classList.toggle('selected', card.dataset.cardId === String(id));
+      });
+      renderPreview();
+      if (scroll && window.matchMedia('(max-width: 900px)').matches) {
+        const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+        previewPanel.scrollIntoView({ behavior: reduceMotion ? 'auto' : 'smooth', block: 'start' });
       }
     }
 
-    /* ---------- Actions ---------- */
-    document.getElementById('historySearch').addEventListener('input', () => {
-      const group = document.getElementById('groupHistory');
-      group.classList.remove('collapsed');
-      group.querySelector('.group-toggle').setAttribute('aria-expanded', 'true');
+    async function loadExams(force = false) {
+      listRequest?.controller.abort();
+      listRequest = null;
+      const patientId = activePatientId;
+      const cached = lists.get(patientId);
+      statusMessage.textContent = cached ? '' : 'Загрузка обследований…';
+      renderExams();
+      renderPreview();
+      if (!force && cached && Date.now() - cached.loadedAt < FRESH_FOR_MS) return;
+
+      const controller = new AbortController();
+      const request = { patientId, controller };
+      listRequest = request;
+      try {
+        const exams = await api(analysesPath(patientId), { signal: controller.signal });
+        if (controller.signal.aborted) return;
+        lists.set(patientId, { exams, loadedAt: Date.now() });
+        statusMessage.textContent = '';
+        renderExams();
+        renderPreview();
+      } catch {
+        if (!controller.signal.aborted) statusMessage.textContent = 'Не удалось загрузить обследования. Обновите страницу.';
+      } finally {
+        if (listRequest === request) listRequest = null;
+      }
+    }
+
+    function cacheChange(patientId, id, updated, reloadPdf = false) {
+      if (listRequest?.patientId === patientId) {
+        listRequest.controller.abort();
+        listRequest = null;
+      }
+      const list = lists.get(patientId);
+      const exams = list.exams.filter(exam => exam.id !== id);
+      if (updated) exams.push(updated);
+      list.exams = exams;
+      if (activePatientId === patientId) {
+        if (!updated && selectedExamId === id) selectedExamId = null;
+        statusMessage.textContent = '';
+        renderExams();
+        renderPreview(reloadPdf && selectedExamId === id);
+      }
+    }
+
+    function setGroupOpen(group, open) {
+      group.classList.toggle('collapsed', !open);
+      group.querySelector('.group-toggle').setAttribute('aria-expanded', String(open));
+    }
+
+    document.querySelectorAll('.group-toggle').forEach(button => {
+      button.addEventListener('click', () => {
+        const group = button.closest('.group');
+        setGroupOpen(group, group.classList.contains('collapsed'));
+      });
+    });
+    search.addEventListener('input', () => {
+      setGroupOpen(document.getElementById('groupHistory'), true);
       renderHistory();
     });
 
-    let uploadTarget = null;
-    const fileInput = document.getElementById('fileInput');
+    function bindDialog(dialog, form, cancelButton) {
+      const close = () => { if (!form.dataset.saving) dialog.close(); };
+      document.getElementById(cancelButton).addEventListener('click', close);
+      dialog.addEventListener('cancel', event => { if (form.dataset.saving) event.preventDefault(); });
+      dialog.addEventListener('click', event => { if (event.target === dialog) close(); });
+    }
+
+    async function saveDialog(dialog, form, errorMessage, action, fallback) {
+      if (form.dataset.saving) return;
+      form.dataset.saving = 'true';
+      const buttons = form.querySelectorAll('button');
+      buttons.forEach(button => { button.disabled = true; });
+      errorMessage.textContent = '';
+      try {
+        await action();
+        dialog.close();
+      } catch (error) {
+        errorMessage.textContent = error.status === 413 ? 'Размер PDF превышает 10 МБ.' :
+          error.status === 409 ? 'Обследование уже завершено. Закройте форму и выберите нужное действие.' : fallback;
+        if (error.status === 409 || error.status === 404) loadExams(true);
+      } finally {
+        delete form.dataset.saving;
+        buttons.forEach(button => { button.disabled = false; });
+      }
+    }
+
+    function openEditor(exam) {
+      editingExam = exam ? { patientId: activePatientId, ...exam } : null;
+      const completed = exam?.status === 'completed';
+      document.getElementById('examDialogTitle').textContent = exam ? 'Редактировать обследование' : 'Запланировать обследование';
+      examName.value = exam?.name ?? '';
+      examDueDate.value = exam?.due_date ?? '';
+      examDueDate.required = !completed;
+      examDueDate.disabled = completed;
+      examDueDate.closest('.form-group').hidden = completed;
+      examNote.value = exam?.note ?? '';
+      examResult.value = exam?.result ?? '';
+      document.getElementById('examResultGroup').hidden = !completed;
+      examDelete.hidden = !exam;
+      examError.textContent = '';
+      examDialog.showModal();
+      examName.focus();
+    }
+
+    bindDialog(examDialog, examForm, 'examCancel');
+    planButton.addEventListener('click', () => openEditor(null));
+    examForm.addEventListener('submit', event => {
+      event.preventDefault();
+      const name = examName.value.trim();
+      if (!name) { examError.textContent = 'Введите название обследования.'; return; }
+      const editing = editingExam;
+      const patientId = editing?.patientId ?? activePatientId;
+      const path = analysesPath(patientId);
+      const data = { name, note: examNote.value.trim() };
+      if (editing?.status === 'completed') data.result = examResult.value.trim();
+      else data.due_date = examDueDate.value;
+      saveDialog(examDialog, examForm, examError, async () => {
+        const saved = editing ? await api(`${path}/${editing.id}`, json('PUT', data)) : await api(path, json('POST', data));
+        if (!editing) setGroupOpen(document.getElementById('groupPlan'), true);
+        cacheChange(patientId, saved.id, saved);
+      }, 'Не удалось сохранить обследование. Попробуйте ещё раз.');
+    });
+
+    examDelete.addEventListener('click', () => {
+      const target = editingExam;
+      if (!target || !confirm('Удалить обследование и связанный файл?')) return;
+      saveDialog(examDialog, examForm, examError, async () => {
+        await api(`${analysesPath(target.patientId)}/${target.id}`, { method: 'DELETE' });
+        cacheChange(target.patientId, target.id, null);
+      }, 'Не удалось удалить обследование. Попробуйте ещё раз.');
+    });
 
     function startUpload(exam) {
-      uploadTarget = { id: exam.id, profileId: state.activeId };
+      uploadTarget = { patientId: activePatientId, id: exam.id };
       fileInput.value = '';
       fileInput.click();
     }
 
-    document.getElementById('previewPanel').addEventListener('click', ev => {
-      if (ev.target.id !== 'previewUpload') return;
-      const exam = selectedExamId && activeExamsById(selectedExamId);
-      if (!exam) {
-        document.getElementById('previewHint').textContent = 'Сначала выберите обследование в списке.';
-        return;
+    previewPanel.addEventListener('click', event => {
+      if (event.target.closest('#previewUpload')) {
+        const exam = findExam(selectedExamId);
+        if (exam) startUpload(exam);
       }
-      startUpload(exam);
     });
 
-    document.querySelector('.exam-content').addEventListener('click', ev => {
-      const t = ev.target.closest('[data-act]');
-      if (!t) {
-        const card = ev.target.closest('[data-card-id]');
-        if (card) selectExam(card.dataset.cardId);
-        return;
-      }
-      const e = activeExamsById(t.dataset.id);
-      if (!e) return;
-      switch (t.dataset.act) {
-        case 'edit': openExam(e.id); break;
-        case 'select': selectExam(e.id); break;
-        case 'upload':
-          selectedExamId = e.id;
-          renderAll();
-          startUpload(e);
-          break;
-        case 'done':
-          openResultDialog({ id: e.id, profileId: state.activeId, file: null });
-          break;
+    document.querySelector('.exam-content').addEventListener('click', event => {
+      const card = event.target.closest('[data-card-id]');
+      const exam = card && findExam(card.dataset.cardId);
+      if (!exam || savingExams.has(exam.id)) return;
+      switch (event.target.closest('[data-act]')?.dataset.act) {
+        case 'edit': openEditor(exam); break;
+        case 'upload': startUpload(exam); break;
+        case 'done': saveResult(activePatientId, exam); break;
+        default: selectExam(exam.id, true);
       }
     });
 
     fileInput.addEventListener('change', () => {
       const file = fileInput.files[0];
       const target = uploadTarget;
-      const e = target && (state.exams[target.profileId] || []).find(exam => exam.id === target.id);
-      if (!file) return;
-      if (!e) {
-        alert('Обследование не найдено. Файл не сохранён.');
+      uploadTarget = null;
+      if (!file || target?.patientId !== activePatientId) return;
+      const exam = findExam(target.id);
+      if (!exam) return;
+      if (!file.name.toLowerCase().endsWith('.pdf') && file.type !== 'application/pdf') {
+        statusMessage.textContent = 'Выберите файл в формате PDF.';
         return;
       }
-      openResultDialog({ ...target, file });
+      if (file.size > MAX_PDF_BYTES) {
+        statusMessage.textContent = 'Размер PDF превышает 10 МБ.';
+        return;
+      }
+      saveResult(target.patientId, exam, file);
     });
 
-    const resultDialog = document.getElementById('resultDialog');
-    let pendingResult = null;
-    let resultSaving = false;
-
-    function openResultDialog(target) {
-      const exam = (state.exams[target.profileId] || []).find(e => e.id === target.id);
-      if (!exam) {
-        alert('Обследование не найдено.');
-        return;
+    function showSaving(examId, saving) {
+      const card = document.querySelector(`[data-card-id="${examId}"]`);
+      if (card) {
+        card.setAttribute('aria-busy', String(saving));
+        card.querySelectorAll('button').forEach(button => { button.disabled = saving; });
       }
-      pendingResult = target;
-      document.getElementById('resultNote').value = exam.resultNote || '';
-      document.getElementById('resultError').textContent = '';
-      resultDialog.showModal();
-      document.getElementById('resultNote').focus();
+      const upload = document.getElementById('previewUpload');
+      if (upload && selectedExamId === examId) upload.disabled = saving;
     }
 
-    document.getElementById('resultCancel').addEventListener('click', () => resultDialog.close());
-    resultDialog.addEventListener('cancel', ev => {
-      if (resultSaving) ev.preventDefault();
-    });
-    resultDialog.addEventListener('close', () => { pendingResult = null; });
-
-    document.getElementById('resultForm').addEventListener('submit', ev => {
-      ev.preventDefault();
-      if (resultSaving || !pendingResult) return;
-      const target = pendingResult;
-      const note = document.getElementById('resultNote').value.trim();
-      const error = document.getElementById('resultError');
-      const saveButton = document.getElementById('resultSave');
-      const cancelButton = document.getElementById('resultCancel');
-      resultSaving = true;
-      saveButton.disabled = true;
-      cancelButton.disabled = true;
-      error.textContent = '';
-
-      function finish() {
-        resultSaving = false;
-        saveButton.disabled = false;
-        cancelButton.disabled = false;
-      }
-
-      function saveResult(fileData) {
-        const exams = state.exams[target.profileId] || [];
-        const index = exams.findIndex(exam => exam.id === target.id);
-        if (index < 0) {
-          error.textContent = 'Обследование не найдено. Результат не сохранён.';
-          finish();
-          return;
+    async function saveResult(patientId, exam, file) {
+      if (savingExams.has(exam.id)) return;
+      const path = `${analysesPath(patientId)}/${exam.id}`;
+      savingExams.add(exam.id);
+      showSaving(exam.id, true);
+      statusMessage.textContent = file ? 'Сохраняем PDF…' : 'Сохраняем результат…';
+      try {
+        let saved;
+        if (file) {
+          const body = new FormData();
+          body.append('file', file);
+          const replacing = exam.status === 'completed';
+          if (!replacing) body.append('completed_date', today());
+          saved = await api(`${path}/attachment`, { method: replacing ? 'PUT' : 'POST', body });
+        } else {
+          saved = await api(`${path}/complete`, json('POST', { completed_date: today() }));
         }
-        const previous = exams[index];
-        const updated = {
-          ...previous,
-          resultNote: note,
-          status: 'done',
-          date: previous.status === 'done' ? previous.date : formatDate(new Date())
-        };
-        if (target.file) updated.file = { name: target.file.name, data: fileData };
-        exams[index] = updated;
-        if (!saveState()) {
-          exams[index] = previous;
-          finish();
-          return;
+        if (activePatientId === patientId) setGroupOpen(document.getElementById('groupHistory'), true);
+        cacheChange(patientId, exam.id, saved, Boolean(file));
+      } catch (error) {
+        if (activePatientId !== patientId) return;
+        if (error.status === 409 || error.status === 404) {
+          await loadExams(true);
+        } else {
+          statusMessage.textContent = error.status === 413 ? 'Размер PDF превышает 10 МБ.' :
+            error.status === 422 && file ? 'Файл не удалось прочитать как PDF.' :
+              'Не удалось сохранить результат. Попробуйте ещё раз.';
         }
-        if (state.activeId === target.profileId) selectedExamId = target.id;
-        finish();
-        resultDialog.close();
-        renderAll();
+      } finally {
+        savingExams.delete(exam.id);
+        showSaving(exam.id, false);
       }
-
-      if (!target.file) {
-        saveResult(null);
-        return;
-      }
-      const reader = new FileReader();
-      reader.onload = () => saveResult(reader.result);
-      reader.onerror = () => {
-        error.textContent = 'Не удалось прочитать файл. Попробуйте ещё раз.';
-        finish();
-      };
-      reader.readAsDataURL(target.file);
-    });
-
-    document.querySelectorAll('.group-toggle').forEach(btn => {
-      btn.addEventListener('click', () => {
-        const collapsed = btn.closest('.group').classList.toggle('collapsed');
-        btn.setAttribute('aria-expanded', String(!collapsed));
-      });
-    });
-
-    /* ---------- Dialog ---------- */
-    const examDialog = document.getElementById('examDialog');
-    let editingId = null;
-
-    function openExam(id) {
-      const e = id ? activeExamsById(id) : null;
-      editingId = e ? e.id : null;
-      document.getElementById('examDialogTitle').textContent = e ? 'Редактировать обследование' : 'Запланировать обследование';
-      document.getElementById('examName').value = e ? e.name : '';
-      document.getElementById('examNote').value = e ? (e.note || '') : '';
-      document.getElementById('examDelete').hidden = !e;
-      document.getElementById('examError').textContent = '';
-      examDialog.showModal();
-      document.getElementById('examName').focus();
     }
 
-    document.getElementById('btnPlan').onclick = () => openExam(null);
-    document.getElementById('examCancel').onclick = () => examDialog.close();
-    examDialog.addEventListener('click', ev => { if (ev.target === examDialog) examDialog.close(); });
-
-    document.getElementById('examForm').addEventListener('submit', ev => {
-      ev.preventDefault();
-      const name = document.getElementById('examName').value.trim();
-      const note = document.getElementById('examNote').value.trim();
-      if (!name) {
-        document.getElementById('examError').textContent = 'Введите название обследования';
-        return;
+    logoutButton.addEventListener('click', async () => {
+      logoutButton.disabled = true;
+      try {
+        await api('/auth/logout', { method: 'POST' });
+        location.replace('/#login');
+      } catch {
+        statusMessage.textContent = 'Не удалось выйти. Попробуйте ещё раз.';
+        logoutButton.disabled = false;
       }
-      const previousExams = activeExams().map(exam => ({ ...exam }));
-      if (editingId) {
-        Object.assign(activeExamsById(editingId), { name, note });
-      } else {
-        activeExams().push({ id: 'e' + Date.now(), name, note, status: 'plan', createdAt: Date.now() });
-      }
-      if (!saveState()) {
-        state.exams[state.activeId] = previousExams;
-        return;
-      }
-      examDialog.close();
-      renderAll();
     });
 
-    document.getElementById('examDelete').onclick = () => {
-      if (!editingId || !confirm('Удалить это обследование?')) return;
-      const previousExams = activeExams();
-      state.exams[state.activeId] = previousExams.filter(e => e.id !== editingId);
-      if (!saveState()) {
-        state.exams[state.activeId] = previousExams;
-        return;
+    async function start() {
+      try {
+        const session = await api('/auth/session');
+        profiles = session.patients;
+        if (!profiles.length) {
+          statusMessage.textContent = 'У аккаунта пока нет профиля пациента.';
+          return;
+        }
+        preferencesKey = `medspace-data-v2:${session.user_id}`;
+        const selected = preferences().activeId;
+        const active = profiles.find(profile => `patient-${profile.id}` === selected)
+          ?? profiles.find(profile => profile.is_self) ?? profiles[0];
+        activePatientId = active.id;
+        profilesPanel.hidden = false;
+        layout.hidden = false;
+        renderProfiles();
+        await loadExams();
+      } catch {
+        statusMessage.textContent = 'Не удалось загрузить профили. Обновите страницу.';
       }
-      if (selectedExamId === editingId) selectedExamId = null;
-      examDialog.close();
-      renderAll();
-    };
+    }
 
-    /* ---------- Start ---------- */
-    ensureDemoExams();
-    renderProfiles();
-    renderAll();
+    window.addEventListener('pageshow', event => { if (event.persisted) location.reload(); });
+    start();
   </script>
 </body>
 </html>

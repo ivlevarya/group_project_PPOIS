@@ -19,6 +19,7 @@ from api import medspase_core
 app = FastAPI(title="MedSpase", version="0.1.0")
 START_PAGE = Path(__file__).resolve().parents[1] / "frotended" / "start.html"
 DASHBOARD_PAGE = START_PAGE.with_name("main page.html")
+ANALYSES_PAGE = START_PAGE.with_name("analyses.html")
 
 
 @app.get("/", include_in_schema=False)
@@ -222,8 +223,7 @@ def get_authenticated_user_id(
     return user_id
 
 
-@app.get("/app", include_in_schema=False)
-def dashboard(request: Request):
+def authenticated_page(request: Request, page: Path):
     headers = {"Cache-Control": "no-store"}
     try:
         get_authenticated_user_id(request, credentials=None)
@@ -231,7 +231,17 @@ def dashboard(request: Request):
         if exc.status_code != 401:
             raise
         return RedirectResponse("/#login", status_code=303, headers=headers)
-    return FileResponse(DASHBOARD_PAGE, headers=headers)
+    return FileResponse(page, headers=headers)
+
+
+@app.get("/app", include_in_schema=False)
+def dashboard(request: Request):
+    return authenticated_page(request, DASHBOARD_PAGE)
+
+
+@app.get("/app/analyses", include_in_schema=False)
+def analyses_page(request: Request):
+    return authenticated_page(request, ANALYSES_PAGE)
 
 
 @app.get("/auth/me")
@@ -496,12 +506,21 @@ def delete_medication(patient_id: PatientId, medication_id: MedicationId, user_i
 
 AnalysisId = Annotated[int, PathParam(gt=0, le=2**63 - 1)]
 AnalysisStatus = Literal["planned", "completed"]
+AnalysisName = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1)]
 MAX_ANALYSIS_PDF_SIZE = 10 * 1024 * 1024
 
 
 class PlanAnalysisRequest(BaseModel):
-    name: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1)]
+    name: AnalysisName
     due_date: date
+    note: str = ""
+
+
+class UpdateAnalysisRequest(BaseModel):
+    name: AnalysisName
+    due_date: date | None = None
+    note: str = ""
+    result: str | None = None
 
 
 class CompleteAnalysisRequest(BaseModel):
@@ -516,20 +535,38 @@ class AnalysisResponse(BaseModel):
     completed_date: date | None
     result: str | None
     attachment_file_name: str | None
+    note: str
 
 
 @app.get("/patients/{patient_id}/analyses", response_model=list[AnalysisResponse], tags=["Analyses"])
-def list_analyses(patient_id: PatientId, status: AnalysisStatus, user_id: AuthenticatedUserId):
-    return call_patient_core(
-        medspase_core.list_analyses, user_id, patient_id, getattr(medspase_core.AnalysisStatus, status)
-    )
+def list_analyses(
+    patient_id: PatientId, user_id: AuthenticatedUserId, response: Response,
+    status: AnalysisStatus | None = None,
+):
+    response.headers["Cache-Control"] = "no-store"
+    filter_status = getattr(medspase_core.AnalysisStatus, status) if status else None
+    return call_patient_core(medspase_core.list_analyses, user_id, patient_id, filter_status)
 
 
 @app.post("/patients/{patient_id}/analyses", response_model=AnalysisResponse, status_code=201, tags=["Analyses"])
 def plan_analysis(patient_id: PatientId, request: PlanAnalysisRequest, user_id: AuthenticatedUserId):
     return call_patient_core(
-        medspase_core.plan_analysis, user_id, patient_id, request.name, request.due_date.isoformat()
+        medspase_core.plan_analysis, user_id, patient_id, request.name, request.due_date.isoformat(), request.note
     )
+
+
+@app.put("/patients/{patient_id}/analyses/{analysis_id}", response_model=AnalysisResponse, tags=["Analyses"])
+def update_analysis(patient_id: PatientId, analysis_id: AnalysisId, request: UpdateAnalysisRequest,
+                    user_id: AuthenticatedUserId):
+    return call_patient_core(
+        medspase_core.update_analysis, user_id, patient_id, analysis_id, request.name,
+        request.due_date.isoformat() if request.due_date else None, request.note, request.result,
+    )
+
+
+@app.delete("/patients/{patient_id}/analyses/{analysis_id}", status_code=204, response_class=Response, tags=["Analyses"])
+def delete_analysis(patient_id: PatientId, analysis_id: AnalysisId, user_id: AuthenticatedUserId):
+    call_patient_core(medspase_core.delete_analysis, user_id, patient_id, analysis_id)
 
 
 @app.post("/patients/{patient_id}/analyses/{analysis_id}/complete",
@@ -545,13 +582,7 @@ def complete_analysis(
     )
 
 
-@app.post("/patients/{patient_id}/analyses/{analysis_id}/attachment",
-          response_model=AnalysisResponse, tags=["Analyses"])
-def upload_analysis_pdf(
-    patient_id: PatientId, analysis_id: AnalysisId, user_id: AuthenticatedUserId,
-    file: Annotated[UploadFile, File(description="Result PDF, up to 10 MiB")],
-    completed_date: Annotated[date | None, Form()] = None,
-):
+def read_analysis_pdf(file: UploadFile) -> tuple[str, bytes]:
     file_name = file.filename
     if not file_name:
         raise HTTPException(status_code=422, detail="Analysis file name is required")
@@ -559,10 +590,33 @@ def upload_analysis_pdf(
     content = file.file.read(MAX_ANALYSIS_PDF_SIZE + 1)
     if len(content) > MAX_ANALYSIS_PDF_SIZE:
         raise HTTPException(status_code=413, detail="Analysis PDF exceeds 10 MiB")
+    return file_name, content
 
+
+@app.post("/patients/{patient_id}/analyses/{analysis_id}/attachment",
+          response_model=AnalysisResponse, tags=["Analyses"])
+def upload_analysis_pdf(
+    patient_id: PatientId, analysis_id: AnalysisId, user_id: AuthenticatedUserId,
+    file: Annotated[UploadFile, File(description="Result PDF, up to 10 MiB")],
+    completed_date: Annotated[date | None, Form()] = None,
+):
+    file_name, content = read_analysis_pdf(file)
     return call_patient_core(
         medspase_core.attach_analysis_pdf, user_id, patient_id, analysis_id,
         (completed_date or date.today()).isoformat(), file_name, content,
+    )
+
+
+@app.put("/patients/{patient_id}/analyses/{analysis_id}/attachment",
+         response_model=AnalysisResponse, tags=["Analyses"])
+def replace_analysis_pdf(
+    patient_id: PatientId, analysis_id: AnalysisId, user_id: AuthenticatedUserId,
+    file: Annotated[UploadFile, File(description="Result PDF, up to 10 MiB")],
+):
+    file_name, content = read_analysis_pdf(file)
+    return call_patient_core(
+        medspase_core.replace_analysis_pdf, user_id, patient_id, analysis_id,
+        file_name, content,
     )
 
 
