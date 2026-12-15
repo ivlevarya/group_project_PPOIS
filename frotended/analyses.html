@@ -1,0 +1,1762 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>MedSpace — Анализы</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Gentium+Book+Plus:wght@700&family=Montserrat:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --bg-main: #C5CDE7;
+      --card-bg: #FFFFFF;
+      --primary: #516290;
+      --primary-soft: rgba(123, 150, 232, 0.25);
+      --accent-periwinkle: #8EA8FF;
+      --icon-box-bg: rgba(123, 150, 232, 0.6);
+      --text-dark: #1B2541;
+      --text-value: #1B2E41;
+      --text-muted: rgba(27, 37, 65, 0.7);
+      --border-light: #CBD5E1;
+      --gray-slot: #E5E7EB;
+      --radius-xl: 20px;
+      --radius-lg: 20px;
+      --radius-md: 10px;
+      --shadow-card: 0px 4px 4px rgba(81, 98, 144, 0.9);
+      --sidebar-collapsed: 68px;
+      --sidebar-expanded: 236px;
+      --gap: 24px;
+      --ease: cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      font-family: 'Montserrat', sans-serif;
+    }
+
+    body {
+      background-color: var(--bg-main);
+      min-height: 100vh;
+      color: var(--text-dark);
+      padding: var(--gap);
+      padding-left: calc(var(--gap) * 2 + var(--sidebar-collapsed));
+      padding-right: calc(var(--gap) * 2 + var(--sidebar-collapsed));
+      position: relative;
+      overflow-x: hidden;
+    }
+
+    .bg-glow {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      z-index: 0;
+      overflow: hidden;
+    }
+
+    .bg-glow span {
+      position: absolute;
+      border-radius: 50%;
+      filter: blur(60px);
+    }
+
+    .glow-1 { width: 405px; height: 366px; right: 5%; top: -120px; background: rgba(157, 184, 242, 0.5); }
+    .glow-2 { width: 498px; height: 490px; right: 2%; top: 58%; background: rgba(157, 184, 242, 0.4); }
+    .glow-3 { width: 498px; height: 441px; left: 18%; bottom: -100px; background: rgba(157, 184, 242, 0.5); }
+    .glow-4 { width: 498px; height: 441px; left: 15%; top: -179px; background: rgba(157, 184, 242, 0.5); }
+    .glow-5 { width: 381px; height: 387px; left: 5%; top: 48%; background: rgba(224, 234, 245, 0.72); }
+    .glow-6 { width: 381px; height: 387px; left: 25%; top: 22%; background: rgba(224, 234, 245, 0.72); }
+    .glow-7 { width: 498px; height: 490px; right: 8%; top: 25%; background: rgba(224, 234, 245, 0.72); }
+
+    /* ================= SIDEBAR ================= */
+    .sidebar {
+      position: fixed;
+      top: var(--gap);
+      bottom: var(--gap);
+      left: var(--gap);
+      z-index: 10;
+      width: var(--sidebar-collapsed);
+      background: var(--card-bg);
+      border-radius: var(--radius-xl);
+      box-shadow: var(--shadow-card);
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      padding: 24px 12px;
+      overflow: hidden;
+      contain: layout paint;
+      will-change: width;
+      transition: width 0.4s var(--ease);
+    }
+
+    .sidebar:hover,
+    .sidebar:focus-within {
+      width: var(--sidebar-expanded);
+    }
+
+    .sidebar-top {
+      display: flex;
+      flex-direction: column;
+      gap: 36px;
+    }
+
+    .brand-row {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      height: 44px;
+      padding: 0 9px;
+      white-space: nowrap;
+      cursor: pointer;
+      text-decoration: none;
+      color: inherit;
+    }
+
+    .brand-icon {
+      width: 26px;
+      height: 26px;
+      flex: 0 0 26px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .brand-logo { height: 30px; width: auto; flex: 0 0 auto; display: block; }
+    .brand-text {
+      opacity: 0;
+      transform: translateX(-6px);
+      transition: opacity 0.2s ease, transform 0.3s var(--ease);
+    }
+
+    .nav-group {
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    .nav-btn,
+    .settings-btn {
+      position: relative;
+      width: 100%;
+      height: 44px;
+      padding: 0 10px;
+      border-radius: 12px;
+      border: none;
+      background: #EEF2FF;
+      color: #1B2541;
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      cursor: pointer;
+      white-space: nowrap;
+      font-size: 14px;
+      text-align: left;
+      text-decoration: none;
+      transition: background-color 0.3s ease;
+    }
+
+    .nav-btn.active { background: var(--accent-periwinkle); }
+    .settings-btn { background: var(--accent-periwinkle); }
+
+    .sidebar:hover .nav-btn,
+    .sidebar:focus-within .nav-btn { background: transparent; }
+    .sidebar:hover .nav-btn.active,
+    .sidebar:focus-within .nav-btn.active { background: #E2E9FC; font-weight: 600; }
+    .sidebar:hover .settings-btn,
+    .sidebar:focus-within .settings-btn { background: transparent; }
+
+    .sidebar:hover .nav-btn:not(.active):hover,
+    .sidebar:hover .settings-btn:hover { background: #F4F6FB; }
+
+    .nav-btn:focus-visible,
+    .settings-btn:focus-visible {
+      outline: 2px solid var(--primary);
+      outline-offset: 2px;
+    }
+
+    .nav-icon-wrap {
+      width: 24px;
+      height: 24px;
+      flex: 0 0 24px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .nav-label,
+    .settings-arrow {
+      opacity: 0;
+      transform: translateX(-6px);
+      transition: opacity 0.2s ease, transform 0.3s var(--ease);
+    }
+
+    .sidebar:hover .nav-label,
+    .sidebar:hover .brand-text,
+    .sidebar:hover .settings-arrow,
+    .sidebar:focus-within .nav-label,
+    .sidebar:focus-within .brand-text,
+    .sidebar:focus-within .settings-arrow {
+      opacity: 1;
+      transform: none;
+      transition-delay: 0.08s;
+    }
+
+    .sidebar-bottom {
+      border-top: 1px solid #ECEFF7;
+      padding-top: 16px;
+    }
+
+    .settings-left {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      flex: 1;
+      min-width: 0;
+    }
+
+    .settings-arrow {
+      margin-left: auto;
+      color: var(--text-muted);
+      font-size: 18px;
+      line-height: 1;
+    }
+
+    /* ================= MAIN ================= */
+    .main-container {
+      position: relative;
+      z-index: 1;
+      width: 100%;
+      max-width: 1360px;
+      margin: 0 auto;
+      display: flex;
+      flex-direction: column;
+      gap: 20px;
+      min-height: calc(100vh - var(--gap) * 2);
+    }
+
+.page-header {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .hero-title {
+      font-family: 'Gentium Book Plus', serif;
+      font-size: 40px;
+      font-weight: 700;
+      line-height: 1.2;
+      color: #1B2541;
+    }
+
+    .hero-sub {
+      font-size: 16px;
+      font-weight: 500;
+      color: #1B2541;
+      opacity: 0.85;
+    }
+
+    .exam-layout {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) minmax(280px, 360px);
+      gap: 24px;
+      align-items: start;
+    }
+
+    .exam-content {
+      width: 100%;
+      max-width: 860px;
+      min-width: 0;
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+      padding-bottom: 8px;
+    }
+
+    .group {
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+
+    .group-toggle {
+      align-self: flex-start;
+      display: inline-flex;
+      align-items: center;
+      gap: 10px;
+      height: 40px;
+      padding: 0 16px;
+      border: none;
+      border-radius: 10px;
+      background: #516290;
+      color: #fff;
+      font-size: 17px;
+      font-weight: 500;
+      cursor: pointer;
+      transition: background-color 0.2s ease;
+    }
+
+    .group-toggle:hover { background: #435181; }
+    .group-toggle:focus-visible { outline: 2px solid var(--accent-periwinkle); outline-offset: 2px; }
+
+    .group-toggle svg { transition: transform 0.25s var(--ease); }
+    .group.collapsed .group-toggle svg { transform: rotate(-90deg); }
+    .group.collapsed .group-body { display: none; }
+
+    .history-header {
+      display: flex;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 12px;
+    }
+
+    .history-search {
+      flex: 1 1 200px;
+      min-width: 0;
+      max-width: 320px;
+      height: 40px;
+      padding: 0 14px;
+      border: none;
+      border-radius: 10px;
+      background: var(--card-bg);
+      color: var(--text-dark);
+      box-shadow: var(--shadow-card);
+      font-size: 14px;
+    }
+
+    .history-search:focus-visible {
+      outline: 2px solid var(--primary);
+      outline-offset: 2px;
+    }
+
+    .group-body {
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+
+    .exam-card {
+      background: var(--card-bg);
+      border-radius: var(--radius-xl);
+      padding: 16px 20px 16px 16px;
+      box-shadow: var(--shadow-card);
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      cursor: pointer;
+    }
+
+    .exam-card.selected { outline: 2px solid var(--primary); }
+
+    .exam-row {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      padding-bottom: 12px;
+      border-bottom: 1px solid rgba(179, 179, 179, 0.7);
+    }
+
+    .exam-check {
+      width: 28px;
+      height: 28px;
+      flex: 0 0 28px;
+      border: none;
+      border-radius: 8px;
+      background: rgba(123, 150, 232, 0.4);
+      color: #1B2541;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      transition: background-color 0.2s ease;
+    }
+
+    .exam-check:hover { background: rgba(123, 150, 232, 0.65); }
+    .exam-check:focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; }
+    .exam-check.static { cursor: default; pointer-events: none; }
+
+    .exam-name {
+      flex: 1;
+      min-width: 0;
+      padding: 0;
+      border: none;
+      background: none;
+      text-align: left;
+      font-size: 20px;
+      font-weight: 500;
+      color: rgba(27, 37, 65, 0.9);
+      line-height: 1.3;
+      cursor: pointer;
+      overflow-wrap: anywhere;
+    }
+
+    .exam-name:hover { color: #516290; }
+    .exam-name:focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; border-radius: 4px; }
+
+    .exam-edit {
+      flex: 0 0 32px;
+      width: 32px;
+      height: 32px;
+      border: none;
+      border-radius: 8px;
+      background: #E8EDF8;
+      color: var(--primary);
+      cursor: pointer;
+    }
+
+    .exam-edit:hover { background: #DCE4F5; }
+    .exam-edit:focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; }
+
+    .btn-file {
+      flex: 0 0 auto;
+      min-width: 142px;
+      height: 32px;
+      padding: 0 16px;
+      border: none;
+      border-radius: 8px;
+      background: rgba(123, 150, 232, 0.55);
+      color: #fff;
+      font-size: 13px;
+      font-weight: 500;
+      cursor: pointer;
+      transition: background-color 0.2s ease;
+    }
+
+    .btn-file:hover { background: #7B96E8; }
+    .btn-file:focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; }
+    .btn-file:disabled { opacity: 0.6; cursor: not-allowed; }
+
+    .exam-meta {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      font-size: 14px;
+      font-weight: 500;
+      color: #1B2541;
+      padding-left: 2px;
+    }
+
+    .exam-meta::before {
+      content: '';
+      width: 28px;
+      height: 14px;
+      border-radius: 7px;
+      background: rgba(123, 150, 232, 0.4);
+      flex-shrink: 0;
+    }
+
+    .exam-meta-text {
+      min-width: 0;
+      overflow-wrap: anywhere;
+    }
+
+    .exam-note {
+      font-size: 13px;
+      color: var(--text-muted);
+      padding-left: 2px;
+      overflow-wrap: anywhere;
+      white-space: pre-wrap;
+    }
+
+    .group-empty {
+      background: var(--card-bg);
+      border-radius: var(--radius-xl);
+      padding: 28px 24px;
+      box-shadow: var(--shadow-card);
+      text-align: center;
+      color: var(--text-muted);
+      font-size: 15px;
+    }
+
+    .btn-plan {
+      align-self: flex-end;
+      height: 40px;
+      padding: 0 22px;
+      border: none;
+      border-radius: 10px;
+      background: #fff;
+      color: #1B2541;
+      font-size: 16px;
+      font-weight: 500;
+      cursor: pointer;
+      box-shadow: var(--shadow-card);
+      transition: transform 0.15s ease, background-color 0.2s ease;
+    }
+
+    .btn-plan:hover { background: #F4F6FB; transform: translateY(-1px); }
+    .btn-plan:focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; }
+
+    .exam-side {
+      position: sticky;
+      top: var(--gap);
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+      min-width: 0;
+    }
+
+    .exam-stats, .preview-panel {
+      background: var(--card-bg);
+      border-radius: var(--radius-xl);
+      padding: 22px;
+      box-shadow: var(--shadow-card);
+    }
+
+    .exam-stats h2, .preview-panel h2 {
+      font-family: 'Gentium Book Plus', serif;
+      font-size: 24px;
+    }
+
+    .exam-stats-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 10px;
+      margin-top: 16px;
+    }
+
+    .exam-stat {
+      background: #F4F6FB;
+      border-radius: 10px;
+      padding: 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+
+    .exam-stat-value {
+      color: var(--primary);
+      font-size: 24px;
+      font-weight: 700;
+    }
+
+    .exam-stat-label {
+      color: var(--text-muted);
+      font-size: 13px;
+      line-height: 1.4;
+    }
+
+    .preview-panel {
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+      min-width: 0;
+    }
+
+    .preview-panel h3 {
+      font-size: 17px;
+      overflow-wrap: anywhere;
+    }
+
+    .preview-message, .preview-note, .preview-filename {
+      color: var(--text-muted);
+      font-size: 14px;
+      line-height: 1.5;
+      overflow-wrap: anywhere;
+      white-space: pre-wrap;
+    }
+
+    .preview-media {
+      width: 100%;
+      height: min(45vh, 420px);
+      min-height: 200px;
+      border: 0;
+      border-radius: 10px;
+      background: #F4F6FB;
+      object-fit: contain;
+    }
+
+    .preview-actions {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+
+    .preview-actions .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      text-decoration: none;
+    }
+
+    @media (max-width: 900px) {
+      .exam-layout { grid-template-columns: minmax(0, 1fr); }
+      .exam-side { position: static; }
+    }
+
+    .med-dialog textarea.form-input {
+      height: 90px;
+      padding: 10px 14px;
+      resize: vertical;
+      font-family: inherit;
+    }
+
+    @media (max-width: 1024px) {
+      .exam-content { max-width: none; }
+    }
+
+    @media (max-width: 560px) {
+      .exam-row { flex-wrap: wrap; }
+      .btn-file { width: 100%; }
+    }
+
+    /* ================= PROFILE PANEL ================= */
+    .profile-panel {
+      --pp-collapsed: var(--sidebar-collapsed);
+      --pp-expanded: 300px;
+      position: fixed;
+      top: var(--gap);
+      right: var(--gap);
+      bottom: var(--gap);
+      z-index: 10;
+      width: var(--pp-collapsed);
+      background: var(--card-bg);
+      border-radius: var(--radius-xl);
+      box-shadow: var(--shadow-card);
+      overflow: hidden;
+      contain: layout paint;
+      will-change: width;
+      transition: width 0.4s var(--ease);
+    }
+
+    .profile-panel:hover,
+    .profile-panel:focus-within { width: var(--pp-expanded); }
+
+    .pp-mini, .pp-full {
+      position: absolute;
+      top: 0;
+      right: 0;
+      bottom: 0;
+    }
+
+    .pp-mini {
+      width: var(--pp-collapsed);
+      padding: 24px 12px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 12px;
+      overflow-y: auto;
+      scrollbar-width: none;
+      transition: opacity 0.15s ease;
+    }
+
+    .pp-mini::-webkit-scrollbar { display: none; }
+
+    .mini-avatar {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 0;
+      line-height: 1;
+      width: 44px;
+      height: 44px;
+      flex: 0 0 44px;
+      border-radius: 50%;
+      border: none;
+      background: #A9C0F2;
+      color: #516290;
+      font-size: 15px;
+      font-weight: 500;
+      cursor: pointer;
+      transition: background-color 0.2s ease, transform 0.2s ease;
+    }
+
+    .mini-avatar:hover { transform: scale(1.06); }
+    .mini-avatar.active { background: #7B84B3; color: #fff; }
+
+    .pp-full {
+      width: var(--pp-expanded);
+      padding: 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.15s ease;
+    }
+
+    .profile-panel:hover .pp-mini,
+    .profile-panel:focus-within .pp-mini { opacity: 0; pointer-events: none; }
+
+    .profile-panel:hover .pp-full,
+    .profile-panel:focus-within .pp-full {
+      opacity: 1;
+      pointer-events: auto;
+      transition: opacity 0.25s ease 0.12s;
+    }
+
+    .pp-card {
+      position: relative;
+      flex: none;
+      background: #D4D0EC;
+      border-radius: 16px;
+      padding: 20px 14px 16px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .pp-avatar {
+      width: 92px;
+      height: 92px;
+      border-radius: 50%;
+      background: #7B84B3;
+      color: #fff;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 34px;
+      font-weight: 500;
+    }
+
+    .pp-name {
+      font-size: 16px;
+      font-weight: 700;
+      line-height: 1.3;
+      text-align: center;
+      color: #1B2541;
+    }
+
+    .pp-stats { display: flex; gap: 8px; }
+
+    .pp-stat {
+      min-width: 58px;
+      padding: 6px 8px;
+      border-radius: 8px;
+      background: #fff;
+      text-align: center;
+    }
+
+    .pp-stat span { display: block; font-size: 10px; color: var(--text-muted); }
+    .pp-stat b { font-size: 14px; font-weight: 600; color: #1B2541; }
+
+    .pp-label {
+      flex: none;
+      padding: 0 4px;
+      font-size: 13px;
+      color: #516290;
+    }
+
+    .pp-list {
+      flex: 1;
+      min-height: 0;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      overflow-y: auto;
+      scrollbar-width: thin;
+    }
+
+    .pp-item {
+      flex: none;
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      padding: 14px;
+      border: none;
+      border-radius: 16px;
+      background: #E0E6F5;
+      color: #516290;
+      font-size: 15px;
+      font-weight: 500;
+      line-height: 1.25;
+      text-align: left;
+      cursor: pointer;
+      transition: background-color 0.2s ease;
+    }
+
+    .pp-item:hover { background: #D3DCF2; }
+    .pp-item .mini-avatar { pointer-events: none; transform: none; }
+
+    .pp-note {
+      font-size: 12px;
+      color: var(--text-muted);
+      text-align: center;
+      padding: 8px 4px 0;
+    }
+
+    /* ================= DIALOGS ================= */
+    .med-dialog,
+    .history-dialog {
+      margin: auto;
+      width: min(460px, 94vw);
+      padding: 28px 28px 24px;
+      border: none;
+      border-radius: 20px;
+      background: #fff;
+      color: #1B2541;
+      box-shadow: 0 20px 60px rgba(27, 37, 65, 0.3);
+    }
+
+    .history-dialog {
+      width: min(520px, 94vw);
+      max-height: 80vh;
+    }
+
+    .history-dialog[open] {
+      display: flex;
+      flex-direction: column;
+    }
+
+    .med-dialog::backdrop,
+    .history-dialog::backdrop {
+      background: rgba(27, 37, 65, 0.35);
+    }
+
+    .med-dialog h2,
+    .history-dialog h2 {
+      font-family: 'Gentium Book Plus', serif;
+      font-size: 26px;
+      margin-bottom: 20px;
+      font-weight: 700;
+    }
+
+    .form-group {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      margin-bottom: 16px;
+    }
+
+    .form-label {
+      font-size: 13px;
+      font-weight: 500;
+      color: var(--text-muted);
+    }
+
+    .form-input {
+      height: 42px;
+      padding: 0 14px;
+      border: none;
+      border-radius: 10px;
+      background: #E8EDF8;
+      color: #1B2541;
+      font-size: 15px;
+      font-weight: 500;
+    }
+
+    .form-input:focus {
+      outline: 2px solid var(--accent-periwinkle);
+      background: #fff;
+    }
+
+    .form-input::placeholder {
+      color: rgba(27, 37, 65, 0.45);
+    }
+
+    .times-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      align-items: center;
+    }
+
+    .time-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      height: 38px;
+      padding: 0 10px 0 12px;
+      background: #E8EDF8;
+      border-radius: 10px;
+      font-size: 15px;
+      font-weight: 500;
+    }
+
+    .time-pill input {
+      width: 70px;
+      border: none;
+      background: transparent;
+      font-size: 15px;
+      font-weight: 500;
+      color: #1B2541;
+      outline: none;
+    }
+
+    .time-pill .remove-time {
+      width: 22px;
+      height: 22px;
+      border: none;
+      border-radius: 50%;
+      background: transparent;
+      color: #516290;
+      font-size: 16px;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      line-height: 1;
+    }
+
+    .time-pill .remove-time:hover {
+      background: rgba(81, 98, 144, 0.15);
+    }
+
+    .btn-add-time {
+      height: 38px;
+      padding: 0 14px;
+      border: none;
+      border-radius: 10px;
+      background: #E8EDF8;
+      color: #516290;
+      font-size: 14px;
+      font-weight: 600;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+    }
+
+    .btn-add-time:hover {
+      background: #DCE4F5;
+    }
+
+    .period-row {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .period-btn {
+      height: 38px;
+      padding: 0 16px;
+      border: none;
+      border-radius: 10px;
+      background: #E8EDF8;
+      color: #1B2541;
+      font-size: 14px;
+      font-weight: 500;
+      cursor: pointer;
+      transition: background-color 0.15s ease, color 0.15s ease;
+    }
+
+    .period-btn.active {
+      background: rgba(123, 150, 232, 0.55);
+      color: #1B2541;
+      font-weight: 600;
+    }
+
+    .period-btn:hover:not(.active) {
+      background: #DCE4F5;
+    }
+
+    .course-dates {
+      display: flex;
+      gap: 10px;
+      margin-top: 8px;
+      align-items: center;
+    }
+
+    .course-dates input {
+      flex: 1;
+      height: 38px;
+      padding: 0 12px;
+      border: none;
+      border-radius: 10px;
+      background: #E8EDF8;
+      font-size: 14px;
+      color: #1B2541;
+    }
+
+    .course-dates input:focus {
+      outline: 2px solid var(--accent-periwinkle);
+      background: #fff;
+    }
+
+    .course-dates span {
+      color: var(--text-muted);
+      font-size: 14px;
+    }
+
+    .food-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+
+    .food-btn {
+      height: 36px;
+      padding: 0 14px;
+      border: none;
+      border-radius: 10px;
+      background: #E8EDF8;
+      color: #1B2541;
+      font-size: 13px;
+      font-weight: 500;
+      cursor: pointer;
+      transition: background-color 0.15s ease;
+    }
+
+    .food-btn.active {
+      background: rgba(123, 150, 232, 0.55);
+      font-weight: 600;
+    }
+
+    .food-btn:hover:not(.active) {
+      background: #DCE4F5;
+    }
+
+    .form-actions {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      margin-top: 24px;
+    }
+
+    .btn {
+      height: 40px;
+      padding: 0 18px;
+      border: none;
+      border-radius: 10px;
+      font-size: 14px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: background-color 0.2s ease;
+    }
+
+    .btn-primary {
+      background: #516290;
+      color: #fff;
+    }
+
+    .btn-primary:hover { background: #435181; }
+
+    .btn-ghost {
+      background: transparent;
+      color: #516290;
+    }
+
+    .btn-ghost:hover { background: #E2E9FC; }
+
+    .btn-danger {
+      margin-right: auto;
+      background: transparent;
+      color: #B42318;
+    }
+
+    .btn-danger:hover { background: #FEE4E2; }
+
+    .form-error {
+      font-size: 13px;
+      color: #B42318;
+      margin-top: -8px;
+      margin-bottom: 8px;
+      min-height: 18px;
+    }
+
+    /* History list */
+    .history-list {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      overflow-y: auto;
+      max-height: 50vh;
+      padding-right: 4px;
+    }
+
+    .history-item {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+      padding: 14px 16px;
+      background: #F4F6FB;
+      border-radius: 12px;
+    }
+
+    .history-name {
+      font-size: 15px;
+      font-weight: 600;
+      color: #1B2541;
+    }
+
+    .history-period {
+      font-size: 13px;
+      color: var(--text-muted);
+      white-space: nowrap;
+    }
+
+    .history-empty {
+      text-align: center;
+      color: var(--text-muted);
+      padding: 32px 12px;
+      font-size: 15px;
+    }
+
+    .history-close {
+      margin-top: 20px;
+      align-self: flex-end;
+    }
+
+    /* Scrollbars */
+    .today-list,
+    .history-list,
+    .pp-list {
+      scrollbar-width: thin;
+      scrollbar-color: #C5CDE7 transparent;
+    }
+
+    @media (max-width: 900px) {
+      body { padding: 16px; }
+      .sidebar, .sidebar:hover, .sidebar:focus-within {
+        position: static;
+        width: 100%;
+        margin-bottom: 16px;
+        flex-direction: row;
+        align-items: center;
+        gap: 12px;
+        padding: 10px 14px;
+        contain: none;
+        overflow-x: auto;
+      }
+      .sidebar-top, .nav-group { flex-direction: row; align-items: center; gap: 10px; }
+      .nav-btn, .settings-btn { width: 44px; }
+      .nav-label, .brand-text, .settings-arrow { display: none; }
+      .sidebar-bottom { border: 0; padding: 0; }
+      .profile-panel, .profile-panel:hover, .profile-panel:focus-within {
+        position: static;
+        width: 100%;
+        margin-top: 16px;
+        contain: none;
+      }
+      .pp-full { display: none; }
+      .pp-mini, .profile-panel:hover .pp-mini, .profile-panel:focus-within .pp-mini {
+        position: static;
+        width: 100%;
+        flex-direction: row;
+        padding: 10px 14px;
+        overflow-x: auto;
+        opacity: 1;
+        pointer-events: auto;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div class="bg-glow" aria-hidden="true">
+    <span class="glow-1"></span>
+    <span class="glow-2"></span>
+    <span class="glow-3"></span>
+    <span class="glow-4"></span>
+    <span class="glow-5"></span>
+    <span class="glow-6"></span>
+    <span class="glow-7"></span>
+  </div>
+
+  <!-- LEFT SIDEBAR -->
+    <aside class="sidebar" aria-label="Навигация">
+    <div class="sidebar-top">
+      <a class="brand-row" href="main page.html" title="MedSpace">
+        <div class="brand-icon">
+          <svg width="26" height="26" viewBox="0 0 24 24" fill="#1B2541">
+            <path d="M12 21.35l-1.45-1.32C5.4 15.36 2 12.28 2 8.5 2 5.42 4.42 3 7.5 3c1.74 0 3.41.81 4.5 2.09C13.09 3.81 14.76 3 16.5 3 19.58 3 22 5.42 22 8.5c0 3.78-3.4 6.86-8.55 11.54L12 21.35z"/>
+            <polyline points="6 12 9 12 10.5 9 13.5 15 15 12 18 12" fill="none" stroke="#FFFFFF" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+          </svg>
+        </div>
+        <svg class="brand-logo brand-text" viewBox="0 0 160 42" fill="none" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="MedSpace">
+          <path d="M0.896 33L4.224 9.16H9.024L16.352 21.48L13.28 21.256L24.224 9.16H29.184L25.856 33H20.896L23.424 14.792L24.864 15.304L14.528 26.92H13.888L6.336 13.96L8.384 14.792L5.856 33H0.896ZM37.3155 33.384C35.5448 33.384 34.0088 33.0107 32.7075 32.264C31.4062 31.496 30.4035 30.4613 29.6995 29.16C29.0168 27.8587 28.6755 26.4187 28.6755 24.84C28.6755 23.496 28.9102 22.248 29.3795 21.096C29.8488 19.9227 30.5102 18.888 31.3635 17.992C32.2168 17.096 33.2088 16.4027 34.3395 15.912C35.4702 15.4 36.6968 15.144 38.0195 15.144C39.7902 15.144 41.2835 15.496 42.4995 16.2C43.7155 16.8827 44.6328 17.8213 45.2515 19.016C45.8915 20.2107 46.2115 21.5653 46.2115 23.08C46.2115 23.4853 46.1795 23.8907 46.1155 24.296C46.0515 24.7013 45.9662 25.1387 45.8595 25.608H32.7395L32.9955 22.088H43.3635L40.9635 23.688C41.2408 22.792 41.2942 21.992 41.1235 21.288C40.9528 20.584 40.5902 20.0293 40.0355 19.624C39.5022 19.1973 38.8195 18.984 37.9875 18.984C36.8995 18.984 36.0355 19.2613 35.3955 19.816C34.7555 20.3707 34.2862 21.1067 33.9875 22.024C33.7102 22.9413 33.5715 23.9547 33.5715 25.064C33.5715 25.9387 33.7208 26.696 34.0195 27.336C34.3182 27.9547 34.7555 28.424 35.3315 28.744C35.9075 29.064 36.6008 29.224 37.4115 29.224C38.2862 29.224 39.0542 29.0427 39.7155 28.68C40.3768 28.3173 40.8888 27.8373 41.2515 27.24L45.0275 29.192C44.6222 30.0453 44.0355 30.792 43.2675 31.432C42.4995 32.0507 41.6035 32.5307 40.5795 32.872C39.5768 33.2133 38.4888 33.384 37.3155 33.384ZM55.0212 33.384C53.3573 33.384 51.8959 33.032 50.6372 32.328C49.3786 31.624 48.3973 30.6533 47.6932 29.416C46.9893 28.1573 46.6372 26.7173 46.6372 25.096C46.6372 23.5813 46.8932 22.216 47.4053 21C47.9386 19.784 48.6532 18.7387 49.5492 17.864C50.4666 16.9893 51.5119 16.3173 52.6852 15.848C53.8799 15.3787 55.1279 15.144 56.4292 15.144C57.7519 15.144 58.9146 15.4 59.9173 15.912C60.9199 16.4027 61.6986 17.0853 62.2533 17.96L61.1652 18.856L62.5413 8.776H67.4053L64.0133 33H59.5013L59.9173 29.8L60.9412 30.536C60.3013 31.496 59.4479 32.2107 58.3812 32.68C57.3359 33.1493 56.2159 33.384 55.0212 33.384ZM55.7253 29.064C56.7066 29.064 57.5599 28.8293 58.2852 28.36C59.0106 27.8693 59.5759 27.2187 59.9813 26.408C60.3866 25.5973 60.5892 24.6907 60.5892 23.688C60.5892 22.8773 60.4186 22.152 60.0772 21.512C59.7572 20.872 59.2986 20.3707 58.7012 20.008C58.1253 19.6453 57.4319 19.464 56.6213 19.464C55.6613 19.464 54.7972 19.6987 54.0293 20.168C53.2826 20.6373 52.6959 21.2773 52.2692 22.088C51.8426 22.8773 51.6292 23.784 51.6292 24.808C51.6292 25.64 51.7999 26.376 52.1413 27.016C52.4826 27.656 52.9626 28.1573 53.5812 28.52C54.1999 28.8827 54.9146 29.064 55.7253 29.064Z" fill="#1E2541"/>
+          <path d="M72.9829 33.384C71.3189 33.384 69.8042 33.1067 68.4389 32.552C67.0949 31.9973 65.9642 31.208 65.0469 30.184C64.1295 29.16 63.5002 27.9653 63.1589 26.6L67.3509 24.968C67.7775 26.2267 68.4922 27.2293 69.4949 27.976C70.4975 28.7013 71.6282 29.064 72.8869 29.064C73.6122 29.064 74.2415 28.9467 74.7749 28.712C75.3295 28.456 75.7562 28.1147 76.0549 27.688C76.3749 27.2613 76.5349 26.7813 76.5349 26.248C76.5349 25.736 76.3749 25.2987 76.0549 24.936C75.7349 24.5733 75.2122 24.2747 74.4869 24.04L70.2629 22.6C68.5135 22.0027 67.2122 21.1813 66.3589 20.136C65.5269 19.0693 65.1109 17.768 65.1109 16.232C65.1109 14.824 65.4842 13.5653 66.2309 12.456C66.9989 11.3253 68.0229 10.4293 69.3029 9.768C70.6042 9.10667 72.0655 8.776 73.6869 8.776C75.2015 8.776 76.5669 9.032 77.7829 9.544C79.0202 10.0347 80.0549 10.7387 80.8869 11.656C81.7189 12.5733 82.2949 13.6613 82.6149 14.92L78.4549 16.552C78.1135 15.464 77.5055 14.6213 76.6309 14.024C75.7775 13.4053 74.7535 13.096 73.5589 13.096C72.8549 13.096 72.2362 13.2133 71.7029 13.448C71.1909 13.6613 70.7855 13.9707 70.4869 14.376C70.2095 14.7813 70.0709 15.2613 70.0709 15.816C70.0709 16.392 70.2415 16.872 70.5829 17.256C70.9242 17.64 71.4575 17.96 72.1829 18.216L76.3109 19.656C78.0602 20.2533 79.3615 21.064 80.2149 22.088C81.0895 23.112 81.5269 24.3813 81.5269 25.896C81.5269 27.304 81.1322 28.5733 80.3429 29.704C79.5749 30.8347 78.5402 31.7307 77.2389 32.392C75.9589 33.0533 74.5402 33.384 72.9829 33.384ZM81.2834 39.4L84.6114 15.528H89.1234L88.7074 18.856L87.7794 17.832C88.4194 16.9573 89.2407 16.296 90.2434 15.848C91.2674 15.3787 92.398 15.144 93.6354 15.144C95.2567 15.144 96.6967 15.528 97.9554 16.296C99.214 17.0427 100.206 18.0667 100.931 19.368C101.678 20.648 102.051 22.0987 102.051 23.72C102.051 25.0427 101.806 26.2907 101.315 27.464C100.825 28.6373 100.142 29.672 99.2673 30.568C98.414 31.4427 97.4114 32.136 96.2594 32.648C95.1287 33.1387 93.902 33.384 92.5794 33.384C91.278 33.384 90.094 33.16 89.0274 32.712C87.982 32.2427 87.1607 31.5813 86.5634 30.728L87.6194 29.8L86.3074 39.4H81.2834ZM92.0674 29.064C93.0487 29.064 93.9127 28.8293 94.6594 28.36C95.406 27.8907 95.9927 27.2507 96.4193 26.44C96.846 25.6293 97.0594 24.7227 97.0594 23.72C97.0594 22.888 96.8887 22.152 96.5474 21.512C96.206 20.872 95.726 20.3707 95.1074 20.008C94.51 19.6453 93.7954 19.464 92.9634 19.464C92.0034 19.464 91.15 19.7093 90.4034 20.2C89.678 20.6693 89.1127 21.3093 88.7074 22.12C88.302 22.9307 88.0994 23.8373 88.0994 24.84C88.0994 25.672 88.2594 26.408 88.5794 27.048C88.9207 27.688 89.39 28.1893 89.9874 28.552C90.5847 28.8933 91.278 29.064 92.0674 29.064ZM107.871 33.384C106.698 33.384 105.674 33.2027 104.799 32.84C103.925 32.4773 103.242 31.944 102.751 31.24C102.282 30.5147 102.047 29.64 102.047 28.616C102.047 27.464 102.335 26.4933 102.911 25.704C103.509 24.8933 104.309 24.2427 105.311 23.752C106.335 23.2613 107.487 22.92 108.767 22.728L114.271 21.864L113.919 25.384L109.439 26.216C108.778 26.344 108.202 26.5787 107.711 26.92C107.242 27.24 107.007 27.7093 107.007 28.328C107.007 28.8613 107.199 29.256 107.583 29.512C107.967 29.7467 108.458 29.864 109.055 29.864C109.845 29.864 110.538 29.6827 111.135 29.32C111.754 28.9573 112.255 28.4773 112.639 27.88C113.045 27.2827 113.29 26.632 113.375 25.928L113.983 21.48C114.047 20.9893 113.962 20.5733 113.727 20.232C113.493 19.8907 113.162 19.624 112.735 19.432C112.309 19.24 111.839 19.144 111.327 19.144C110.41 19.144 109.589 19.4 108.863 19.912C108.138 20.4027 107.594 21.032 107.231 21.8L103.519 19.784C103.967 18.8027 104.597 17.9707 105.407 17.288C106.218 16.6053 107.157 16.0827 108.223 15.72C109.29 15.336 110.421 15.144 111.615 15.144C113.087 15.144 114.389 15.4213 115.519 15.976C116.671 16.5307 117.546 17.2987 118.143 18.28C118.762 19.2613 118.975 20.4027 118.783 21.704L117.215 33H112.703L113.087 30.184L114.367 30.088C113.77 30.856 113.141 31.4853 112.479 31.976C111.818 32.4667 111.103 32.8187 110.335 33.032C109.589 33.2667 108.767 33.384 107.871 33.384ZM128.48 33.384C126.794 33.384 125.28 33.0107 123.936 32.264C122.613 31.5173 121.568 30.4933 120.8 29.192C120.053 27.8907 119.68 26.4187 119.68 24.776C119.68 23.432 119.936 22.1733 120.448 21C120.96 19.8267 121.664 18.8027 122.56 17.928C123.456 17.0533 124.49 16.3707 125.664 15.88C126.858 15.3893 128.138 15.144 129.504 15.144C130.826 15.144 132.032 15.3787 133.12 15.848C134.208 16.296 135.125 16.9253 135.872 17.736C136.618 18.5467 137.13 19.496 137.408 20.584L133.152 22.248C132.917 21.3733 132.469 20.6907 131.808 20.2C131.146 19.7093 130.357 19.464 129.44 19.464C128.48 19.464 127.637 19.7093 126.912 20.2C126.208 20.6907 125.653 21.3413 125.248 22.152C124.864 22.9627 124.672 23.8373 124.672 24.776C124.672 25.6293 124.832 26.376 125.152 27.016C125.472 27.656 125.92 28.1573 126.496 28.52C127.093 28.8827 127.776 29.064 128.544 29.064C129.546 29.064 130.421 28.7973 131.168 28.264C131.914 27.7307 132.469 27.0267 132.832 26.152L136.896 28.104C136.49 29.128 135.872 30.0453 135.04 30.856C134.229 31.6453 133.258 32.264 132.128 32.712C130.997 33.16 129.781 33.384 128.48 33.384ZM146.626 33.384C144.855 33.384 143.319 33.0107 142.018 32.264C140.717 31.496 139.714 30.4613 139.01 29.16C138.327 27.8587 137.986 26.4187 137.986 24.84C137.986 23.496 138.221 22.248 138.69 21.096C139.159 19.9227 139.821 18.888 140.674 17.992C141.527 17.096 142.519 16.4027 143.65 15.912C144.781 15.4 146.007 15.144 147.33 15.144C149.101 15.144 150.594 15.496 151.81 16.2C153.026 16.8827 153.943 17.8213 154.562 19.016C155.202 20.2107 155.522 21.5653 155.522 23.08C155.522 23.4853 155.49 23.8907 155.426 24.296C155.362 24.7013 155.277 25.1387 155.17 25.608H142.05L142.306 22.088H152.674L150.274 23.688C150.551 22.792 150.605 21.992 150.434 21.288C150.263 20.584 149.901 20.0293 149.346 19.624C148.813 19.1973 148.13 18.984 147.298 18.984C146.21 18.984 145.346 19.2613 144.706 19.816C144.066 20.3707 143.597 21.1067 143.298 22.024C143.021 22.9413 142.882 23.9547 142.882 25.064C142.882 25.9387 143.031 26.696 143.33 27.336C143.629 27.9547 144.066 28.424 144.642 28.744C145.218 29.064 145.911 29.224 146.722 29.224C147.597 29.224 148.365 29.0427 149.026 28.68C149.687 28.3173 150.199 27.8373 150.562 27.24L154.338 29.192C153.933 30.0453 153.346 30.792 152.578 31.432C151.81 32.0507 150.914 32.5307 149.89 32.872C148.887 33.2133 147.799 33.384 146.626 33.384Z" fill="#1B2541"/>
+        </svg>
+      </a>
+
+      <nav class="nav-group">
+        <a class="nav-btn" href="main page.html" aria-label="Главная">
+          <span class="nav-icon-wrap">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <rect x="3" y="3" width="7" height="7" rx="1"/>
+              <rect x="14" y="3" width="7" height="7" rx="1"/>
+              <rect x="14" y="14" width="7" height="7" rx="1"/>
+              <rect x="3" y="14" width="7" height="7" rx="1"/>
+            </svg>
+          </span>
+          <span class="nav-label">Главная</span>
+        </a>
+
+        <a class="nav-btn" href="pills.html" aria-label="Лекарства">
+          <span class="nav-icon-wrap">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <path d="M10.5 20.5L3.5 13.5a4.95 4.95 0 1 1 7-7l7 7a4.95 4.95 0 1 1-7 7z"/>
+              <line x1="8.5" y1="8.5" x2="15.5" y2="15.5"/>
+            </svg>
+          </span>
+          <span class="nav-label">Лекарства</span>
+        </a>
+
+        <a class="nav-btn active" href="analyses.html" aria-current="page" aria-label="Анализы">
+          <span class="nav-icon-wrap">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <path d="M9 3h6"/>
+              <path d="M10 3v6l-4 8a2 2 0 0 0 1.8 3h8.4a2 2 0 0 0 1.8-3l-4-8V3"/>
+            </svg>
+          </span>
+          <span class="nav-label">Анализы</span>
+        </a>
+
+        <a class="nav-btn" href="#" aria-label="Врачи и визиты">
+          <span class="nav-icon-wrap">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <path d="M4.8 2.3A.3.3 0 1 0 5 2H4a2 2 0 0 0-2 2v5a6 6 0 0 0 6 6v0a6 6 0 0 0 6-6V4a2 2 0 0 0-2-2h-1a.2.2 0 1 0 .3.3"/>
+              <path d="M8 15v1a6 6 0 0 0 6 6v0a6 6 0 0 0 6-6v-4"/>
+              <circle cx="20" cy="10" r="2"/>
+            </svg>
+          </span>
+          <span class="nav-label">Врачи и визиты</span>
+        </a>
+      </nav>
+    </div>
+
+    <div class="sidebar-bottom">
+      <button class="settings-btn" aria-label="Настройки">
+        <div class="settings-left">
+          <span class="nav-icon-wrap">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <circle cx="12" cy="12" r="3"/>
+              <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/>
+            </svg>
+          </span>
+          <span class="nav-label">Настройки</span>
+        </div>
+        <span class="settings-arrow">&#8250;</span>
+      </button>
+    </div>
+  </aside>
+
+<!-- MAIN CONTENT -->
+  <div class="main-container">
+    <header class="page-header">
+      <h1 class="hero-title">Результаты обследований.</h1>
+      <p class="hero-sub">Здесь можно запланировать обследования и посмотреть их результаты</p>
+    </header>
+
+    <div class="exam-layout">
+    <div class="exam-content">
+      <section class="group" id="groupPlan">
+        <button type="button" class="group-toggle" aria-expanded="true">
+          В планах
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg>
+        </button>
+        <div class="group-body">
+          <div class="group-body" id="planList"></div>
+          <button type="button" class="btn-plan" id="btnPlan">+ Запланировать</button>
+        </div>
+      </section>
+
+      <section class="group" id="groupHistory">
+        <div class="history-header">
+          <button type="button" class="group-toggle" aria-expanded="true">
+            История обследований
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg>
+          </button>
+          <input type="search" class="history-search" id="historySearch" placeholder="Поиск анализа" aria-label="Поиск по истории обследований">
+        </div>
+        <div class="group-body" id="historyList"></div>
+      </section>
+    </div>
+    <div class="exam-side">
+      <section class="exam-stats" aria-labelledby="examStatsTitle">
+        <h2 id="examStatsTitle">Статистика</h2>
+        <div class="exam-stats-grid" aria-live="polite">
+          <div class="exam-stat">
+            <span class="exam-stat-value" id="completedCount">0</span>
+            <span class="exam-stat-label" id="completedLabel"></span>
+          </div>
+          <div class="exam-stat">
+            <span class="exam-stat-value" id="plannedCount">0</span>
+            <span class="exam-stat-label">Запланировано</span>
+          </div>
+        </div>
+      </section>
+      <aside class="preview-panel" id="previewPanel" aria-label="Просмотр обследования"></aside>
+    </div>
+    </div>
+  </div>
+  <input type="file" id="fileInput" hidden>
+  <!-- PROFILE PANEL (select only, no add) -->
+  <aside class="profile-panel" aria-label="Профили">
+    <div class="pp-mini" id="ppMini"></div>
+    <div class="pp-full" id="ppFull"></div>
+  </aside>
+
+<!-- PLAN DIALOG -->
+  <dialog class="med-dialog" id="examDialog">
+    <h2 id="examDialogTitle">Запланировать обследование</h2>
+    <form id="examForm">
+      <div class="form-group">
+        <label class="form-label" for="examName">Название</label>
+        <input class="form-input" id="examName" type="text" placeholder="Введите название обследования или анализа" autocomplete="off">
+      </div>
+      <div class="form-group">
+        <label class="form-label" for="examNote">Заметка</label>
+        <input class="form-input" id="examNote" type="text" placeholder="Сдать до" autocomplete="off">
+      </div>
+      <div class="form-error" id="examError" role="alert"></div>
+      <div class="form-actions">
+        <button type="button" class="btn btn-danger" id="examDelete" hidden>Удалить</button>
+        <button type="button" class="btn btn-ghost" id="examCancel">Отмена</button>
+        <button type="submit" class="btn btn-primary">Сохранить</button>
+      </div>
+    </form>
+  </dialog>
+
+  <dialog class="med-dialog" id="resultDialog" aria-labelledby="resultDialogTitle">
+    <h2 id="resultDialogTitle">Хотите добавить заметку к результату?</h2>
+    <form id="resultForm">
+      <div class="form-group">
+        <label class="form-label" for="resultNote">Заметка к результату (необязательно)</label>
+        <textarea class="form-input" id="resultNote" placeholder="Например: комментарий к результату"></textarea>
+      </div>
+      <div class="form-error" id="resultError" role="alert"></div>
+      <div class="form-actions">
+        <button type="button" class="btn btn-ghost" id="resultCancel">Отмена</button>
+        <button type="submit" class="btn btn-primary" id="resultSave">Сохранить результат</button>
+      </div>
+    </form>
+  </dialog>
+
+  <script>
+    const STORE_KEY = 'medspace-data-v1';
+
+    const DEFAULT_STATE = {
+      activeId: 'p1',
+      profiles: [
+        { id: 'p1', last: 'Егорченкова', first: 'Анастасия', middle: 'Дмитриевна', age: 43, height: 168, weight: 61 },
+        { id: 'p2', last: 'Егорченков', first: 'Сергей', middle: '', age: null, height: null, weight: null },
+        { id: 'p3', last: 'Егорченкова', first: 'Кира', middle: '', age: null, height: null, weight: null },
+        { id: 'p4', last: 'Егорченков', first: 'Мирослав', middle: '', age: null, height: null, weight: null }
+      ],
+      entries: {},
+      meds: {},
+      exams: {},
+      monthFilter: null,
+      customMetrics: []
+    };
+
+    function loadState() {
+      try {
+        const saved = JSON.parse(localStorage.getItem(STORE_KEY));
+        if (saved && Array.isArray(saved.profiles) && saved.profiles.length) {
+          if (!saved.meds) saved.meds = {};
+          if (!saved.exams) saved.exams = {};
+          return saved;
+        }
+      } catch (e) {}
+      return JSON.parse(JSON.stringify(DEFAULT_STATE));
+    }
+
+    function saveState() {
+      try {
+        localStorage.setItem(STORE_KEY, JSON.stringify(state));
+        return true;
+      } catch (e) {
+        console.error('Не удалось сохранить данные', e);
+        alert('Не удалось сохранить данные в браузере. Проверьте доступность и свободное место в хранилище.');
+        return false;
+      }
+    }
+
+    const state = loadState();
+
+    function formatDate(d) {
+      return `${String(d.getDate()).padStart(2, '0')}.${String(d.getMonth() + 1).padStart(2, '0')}.${d.getFullYear()}`;
+    }
+
+    function activeProfile() {
+      return state.profiles.find(p => p.id === state.activeId) || state.profiles[0];
+    }
+
+    function activeExams() {
+      return state.exams[state.activeId] || (state.exams[state.activeId] = []);
+    }
+
+    function ensureDemoExams() {
+      if (state.exams[state.activeId]) return;
+      state.exams[state.activeId] = [
+        { id: 'e1', name: 'Общий анализ крови', note: 'Сдать до 15.12', status: 'plan', createdAt: Date.now() },
+        { id: 'e2', name: 'ТТГ и Т4 свободный', note: 'Сдать до 15.12', status: 'plan', createdAt: Date.now() - 1000 },
+        { id: 'e3', name: 'Биохимический анализ крови', note: '', status: 'done', date: '04.12.2026', createdAt: Date.now() - 2000 }
+      ];
+      saveState();
+    }
+    /* ---------- Profiles (select only) ---------- */
+    const initials = p => ((p.last || '?')[0] + (p.first || '')[0]).toUpperCase();
+    const fullName = p => [p.last, p.first, p.middle].filter(Boolean).join(' ');
+    const stat = v => (v === null || v === '' || v === undefined) ? '—' : String(v);
+
+    function selectProfile(id) {
+      selectedExamId = null;
+      state.activeId = id;
+      saveState();
+      ensureDemoExams();
+      renderProfiles();
+      renderAll();
+    }
+
+    function renderProfiles() {
+      const act = activeProfile();
+      const others = state.profiles.filter(p => p.id !== act.id);
+
+      const miniBtn = (p, cls) => `
+        <button type="button" class="mini-avatar${cls}"
+                title="${esc(fullName(p))}" aria-label="${esc(fullName(p))}"
+                onclick="selectProfile('${p.id}')">${esc(initials(p))}</button>`;
+
+      document.getElementById('ppMini').innerHTML =
+        miniBtn(act, ' active') +
+        others.map(p => miniBtn(p, '')).join('');
+
+      document.getElementById('ppFull').innerHTML = `
+        <div class="pp-card">
+          <div class="pp-avatar">${esc(initials(act))}</div>
+          <div class="pp-name">${esc(fullName(act))}</div>
+          <div class="pp-stats">
+            <div class="pp-stat"><span>Возраст</span><b>${stat(act.age)}</b></div>
+            <div class="pp-stat"><span>Рост</span><b>${stat(act.height)}</b></div>
+            <div class="pp-stat"><span>Вес</span><b>${stat(act.weight)}</b></div>
+          </div>
+        </div>
+        <div class="pp-label">Профили семьи</div>
+        <div class="pp-list">
+          ${others.map(p => `
+            <button type="button" class="pp-item" onclick="selectProfile('${p.id}')">
+              <span class="mini-avatar">${esc(initials(p))}</span>
+              <span>${esc([p.last, p.first].join(' '))}</span>
+            </button>`).join('')}
+        </div>
+        <p class="pp-note">Добавление профилей доступно на главной странице</p>`;
+    }
+
+    function esc(v) {
+      return String(v ?? '').replace(/[&<>"']/g, c =>
+        ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+    }
+
+    function activeExamsById(id) { return activeExams().find(e => e.id === id); }
+
+    let selectedExamId = null;
+    let previewUrl = null;
+
+    const CHECK_SVG = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="m5 12 5 5 9-10"/></svg>';
+
+    function examCard(e) {
+      const done = e.status === 'done';
+      const hasFile = !!e.file;
+      const fileBtn = done
+        ? `<button type="button" class="btn-file" data-act="${hasFile ? 'select' : 'upload'}" data-id="${esc(e.id)}">${hasFile ? 'Посмотреть файл' : 'Загрузить файл'}</button>`
+        : `<button type="button" class="btn-file" data-act="upload" data-id="${esc(e.id)}">Загрузить файл</button>`;
+      const check = done
+        ? `<span class="exam-check static">${CHECK_SVG}</span>`
+        : `<button type="button" class="exam-check" data-act="done" data-id="${esc(e.id)}" aria-label="Отметить пройденным" title="Отметить пройденным"></button>`;
+      const meta = done ? esc(e.date || '') : esc(e.note || '');
+      return `
+        <article class="exam-card${e.id === selectedExamId ? ' selected' : ''}" data-card-id="${esc(e.id)}">
+          <div class="exam-row">
+            ${check}
+            <button type="button" class="exam-name" data-act="select" data-id="${esc(e.id)}" title="Посмотреть обследование">${esc(e.name)}</button>
+            <button type="button" class="exam-edit" data-act="edit" data-id="${esc(e.id)}" aria-label="Редактировать ${esc(e.name)}" title="Редактировать">✎</button>
+            ${fileBtn}
+          </div>
+          ${meta ? `<div class="exam-meta"><span class="exam-meta-text">${meta}</span></div>` : ''}
+          ${done && e.note ? `<div class="exam-note">${esc(e.note)}</div>` : ''}
+          ${done && e.resultNote ? `<div class="exam-note"><strong>Заметка к результату:</strong> ${esc(e.resultNote)}</div>` : ''}
+        </article>`;
+    }
+
+    function renderAll() {
+      const sorted = activeExams().slice().sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
+      const plan = sorted.filter(e => e.status !== 'done');
+      document.getElementById('planList').innerHTML =
+        plan.length ? plan.map(examCard).join('') : '<div class="group-empty">Нет запланированных обследований</div>';
+      const year = new Date().getFullYear();
+      const completed = sorted.filter(e => e.status === 'done' &&
+        typeof e.date === 'string' && /^\d{2}\.\d{2}\.\d{4}$/.test(e.date) &&
+        Number(e.date.slice(-4)) === year);
+      document.getElementById('completedLabel').textContent = `Сдано в ${year} году`;
+      document.getElementById('completedCount').textContent = completed.length;
+      document.getElementById('plannedCount').textContent = plan.length;
+      renderHistory();
+      renderPreview();
+    }
+
+    function renderHistory() {
+      const query = document.getElementById('historySearch').value.trim().toLocaleLowerCase('ru');
+      const done = activeExams().filter(e => e.status === 'done')
+        .sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
+      const matches = done.filter(e => e.name.toLocaleLowerCase('ru').includes(query));
+      document.getElementById('historyList').innerHTML =
+        matches.length ? matches.map(examCard).join('') :
+          `<div class="group-empty">${done.length ? 'Ничего не найдено' : 'История обследований пуста'}</div>`;
+    }
+
+    function renderPreview() {
+      const panel = document.getElementById('previewPanel');
+      if (previewUrl) {
+        URL.revokeObjectURL(previewUrl);
+        previewUrl = null;
+      }
+      const exam = selectedExamId && activeExamsById(selectedExamId);
+      if (!exam) {
+        selectedExamId = null;
+        panel.innerHTML = `
+          <h2>Просмотр результата</h2>
+          <p class="preview-message">Выберите обследование из списка, чтобы посмотреть прикреплённый результат или заметки.</p>
+          <div class="preview-actions"><button type="button" class="btn btn-primary" id="previewUpload">Загрузить файл</button></div>
+          <p class="preview-message" id="previewHint" role="status"></p>`;
+        return;
+      }
+
+      let fileContent = '<p class="preview-message">Файл не загружен.</p>';
+      if (exam.file) {
+        try {
+          const match = /^data:([^;,]*)(?:;[^,]*)?;base64,([\s\S]*)$/.exec(exam.file.data);
+          if (!match) throw new Error('Неверный формат файла');
+          const type = match[1].toLowerCase();
+          const supported = type === 'application/pdf' || ['image/jpeg', 'image/png', 'image/gif', 'image/webp'].includes(type);
+          const bytes = Uint8Array.from(atob(match[2]), char => char.charCodeAt(0));
+          previewUrl = URL.createObjectURL(new Blob([bytes], { type: supported ? type : 'application/octet-stream' }));
+          const media = type === 'application/pdf'
+            ? `<iframe class="preview-media" src="${previewUrl}" title="Предпросмотр PDF"></iframe>`
+            : supported ? `<img class="preview-media" src="${previewUrl}" alt="Предпросмотр результата">`
+              : '<p class="preview-message">Предпросмотр этого формата недоступен. Скачайте файл для просмотра.</p>';
+          fileContent = `
+            <p class="preview-filename">${esc(exam.file.name)}</p>
+            ${media}
+            <div class="preview-actions"><a class="btn btn-primary" href="${previewUrl}" download="${esc(exam.file.name)}">Скачать</a></div>`;
+        } catch (error) {
+          console.error('Не удалось открыть файл обследования', error);
+          fileContent = '<p class="preview-message" role="alert">Не удалось открыть сохранённый файл. Загрузите его заново.</p>';
+        }
+      }
+      panel.innerHTML = `
+        <h2>Просмотр результата</h2>
+        <h3>${esc(exam.name)}</h3>
+        ${exam.note ? `<p class="preview-note"><strong>Заметка:</strong> ${esc(exam.note)}</p>` : ''}
+        ${exam.resultNote ? `<p class="preview-note"><strong>Заметка к результату:</strong> ${esc(exam.resultNote)}</p>` : ''}
+        ${!exam.note && !exam.resultNote ? '<p class="preview-note">Заметок нет.</p>' : ''}
+        ${fileContent}
+        <div class="preview-actions"><button type="button" class="btn btn-primary" id="previewUpload">${exam.file ? 'Заменить файл' : 'Загрузить файл'}</button></div>`;
+    }
+
+    function selectExam(id) {
+      selectedExamId = id;
+      renderAll();
+      if (window.matchMedia('(max-width: 900px)').matches) {
+        document.getElementById('previewPanel').scrollIntoView({ behavior: 'smooth', block: 'start' });
+      }
+    }
+
+    /* ---------- Actions ---------- */
+    document.getElementById('historySearch').addEventListener('input', () => {
+      const group = document.getElementById('groupHistory');
+      group.classList.remove('collapsed');
+      group.querySelector('.group-toggle').setAttribute('aria-expanded', 'true');
+      renderHistory();
+    });
+
+    let uploadTarget = null;
+    const fileInput = document.getElementById('fileInput');
+
+    function startUpload(exam) {
+      uploadTarget = { id: exam.id, profileId: state.activeId };
+      fileInput.value = '';
+      fileInput.click();
+    }
+
+    document.getElementById('previewPanel').addEventListener('click', ev => {
+      if (ev.target.id !== 'previewUpload') return;
+      const exam = selectedExamId && activeExamsById(selectedExamId);
+      if (!exam) {
+        document.getElementById('previewHint').textContent = 'Сначала выберите обследование в списке.';
+        return;
+      }
+      startUpload(exam);
+    });
+
+    document.querySelector('.exam-content').addEventListener('click', ev => {
+      const t = ev.target.closest('[data-act]');
+      if (!t) {
+        const card = ev.target.closest('[data-card-id]');
+        if (card) selectExam(card.dataset.cardId);
+        return;
+      }
+      const e = activeExamsById(t.dataset.id);
+      if (!e) return;
+      switch (t.dataset.act) {
+        case 'edit': openExam(e.id); break;
+        case 'select': selectExam(e.id); break;
+        case 'upload':
+          selectedExamId = e.id;
+          renderAll();
+          startUpload(e);
+          break;
+        case 'done':
+          openResultDialog({ id: e.id, profileId: state.activeId, file: null });
+          break;
+      }
+    });
+
+    fileInput.addEventListener('change', () => {
+      const file = fileInput.files[0];
+      const target = uploadTarget;
+      const e = target && (state.exams[target.profileId] || []).find(exam => exam.id === target.id);
+      if (!file) return;
+      if (!e) {
+        alert('Обследование не найдено. Файл не сохранён.');
+        return;
+      }
+      openResultDialog({ ...target, file });
+    });
+
+    const resultDialog = document.getElementById('resultDialog');
+    let pendingResult = null;
+    let resultSaving = false;
+
+    function openResultDialog(target) {
+      const exam = (state.exams[target.profileId] || []).find(e => e.id === target.id);
+      if (!exam) {
+        alert('Обследование не найдено.');
+        return;
+      }
+      pendingResult = target;
+      document.getElementById('resultNote').value = exam.resultNote || '';
+      document.getElementById('resultError').textContent = '';
+      resultDialog.showModal();
+      document.getElementById('resultNote').focus();
+    }
+
+    document.getElementById('resultCancel').addEventListener('click', () => resultDialog.close());
+    resultDialog.addEventListener('cancel', ev => {
+      if (resultSaving) ev.preventDefault();
+    });
+    resultDialog.addEventListener('close', () => { pendingResult = null; });
+
+    document.getElementById('resultForm').addEventListener('submit', ev => {
+      ev.preventDefault();
+      if (resultSaving || !pendingResult) return;
+      const target = pendingResult;
+      const note = document.getElementById('resultNote').value.trim();
+      const error = document.getElementById('resultError');
+      const saveButton = document.getElementById('resultSave');
+      const cancelButton = document.getElementById('resultCancel');
+      resultSaving = true;
+      saveButton.disabled = true;
+      cancelButton.disabled = true;
+      error.textContent = '';
+
+      function finish() {
+        resultSaving = false;
+        saveButton.disabled = false;
+        cancelButton.disabled = false;
+      }
+
+      function saveResult(fileData) {
+        const exams = state.exams[target.profileId] || [];
+        const index = exams.findIndex(exam => exam.id === target.id);
+        if (index < 0) {
+          error.textContent = 'Обследование не найдено. Результат не сохранён.';
+          finish();
+          return;
+        }
+        const previous = exams[index];
+        const updated = {
+          ...previous,
+          resultNote: note,
+          status: 'done',
+          date: previous.status === 'done' ? previous.date : formatDate(new Date())
+        };
+        if (target.file) updated.file = { name: target.file.name, data: fileData };
+        exams[index] = updated;
+        if (!saveState()) {
+          exams[index] = previous;
+          finish();
+          return;
+        }
+        if (state.activeId === target.profileId) selectedExamId = target.id;
+        finish();
+        resultDialog.close();
+        renderAll();
+      }
+
+      if (!target.file) {
+        saveResult(null);
+        return;
+      }
+      const reader = new FileReader();
+      reader.onload = () => saveResult(reader.result);
+      reader.onerror = () => {
+        error.textContent = 'Не удалось прочитать файл. Попробуйте ещё раз.';
+        finish();
+      };
+      reader.readAsDataURL(target.file);
+    });
+
+    document.querySelectorAll('.group-toggle').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const collapsed = btn.closest('.group').classList.toggle('collapsed');
+        btn.setAttribute('aria-expanded', String(!collapsed));
+      });
+    });
+
+    /* ---------- Dialog ---------- */
+    const examDialog = document.getElementById('examDialog');
+    let editingId = null;
+
+    function openExam(id) {
+      const e = id ? activeExamsById(id) : null;
+      editingId = e ? e.id : null;
+      document.getElementById('examDialogTitle').textContent = e ? 'Редактировать обследование' : 'Запланировать обследование';
+      document.getElementById('examName').value = e ? e.name : '';
+      document.getElementById('examNote').value = e ? (e.note || '') : '';
+      document.getElementById('examDelete').hidden = !e;
+      document.getElementById('examError').textContent = '';
+      examDialog.showModal();
+      document.getElementById('examName').focus();
+    }
+
+    document.getElementById('btnPlan').onclick = () => openExam(null);
+    document.getElementById('examCancel').onclick = () => examDialog.close();
+    examDialog.addEventListener('click', ev => { if (ev.target === examDialog) examDialog.close(); });
+
+    document.getElementById('examForm').addEventListener('submit', ev => {
+      ev.preventDefault();
+      const name = document.getElementById('examName').value.trim();
+      const note = document.getElementById('examNote').value.trim();
+      if (!name) {
+        document.getElementById('examError').textContent = 'Введите название обследования';
+        return;
+      }
+      const previousExams = activeExams().map(exam => ({ ...exam }));
+      if (editingId) {
+        Object.assign(activeExamsById(editingId), { name, note });
+      } else {
+        activeExams().push({ id: 'e' + Date.now(), name, note, status: 'plan', createdAt: Date.now() });
+      }
+      if (!saveState()) {
+        state.exams[state.activeId] = previousExams;
+        return;
+      }
+      examDialog.close();
+      renderAll();
+    });
+
+    document.getElementById('examDelete').onclick = () => {
+      if (!editingId || !confirm('Удалить это обследование?')) return;
+      const previousExams = activeExams();
+      state.exams[state.activeId] = previousExams.filter(e => e.id !== editingId);
+      if (!saveState()) {
+        state.exams[state.activeId] = previousExams;
+        return;
+      }
+      if (selectedExamId === editingId) selectedExamId = null;
+      examDialog.close();
+      renderAll();
+    };
+
+    /* ---------- Start ---------- */
+    ensureDemoExams();
+    renderProfiles();
+    renderAll();
+  </script>
+</body>
+</html>
