@@ -64,8 +64,10 @@ public:
                                  const std::optional<std::string>& result);
     void deleteAnalysis(std::int64_t analysisId);
     AnalysisEntry completeAnalysis(std::int64_t analysisId, const std::string& completedDate,
-                                  const std::optional<AnalysisAttachment>& attachment = std::nullopt);
-    AnalysisEntry replaceAnalysisAttachment(std::int64_t analysisId, const AnalysisAttachment& attachment);
+                                  const std::optional<AnalysisAttachment>& attachment = std::nullopt,
+                                  const std::optional<std::string>& result = std::nullopt);
+    AnalysisEntry replaceAnalysisAttachment(std::int64_t analysisId, const AnalysisAttachment& attachment,
+                                            const std::optional<std::string>& result = std::nullopt);
     AnalysisAttachment getAnalysisAttachment(std::int64_t analysisId);
 
 private:

@@ -1330,6 +1330,21 @@
     </form>
   </dialog>
 
+  <dialog class="med-dialog" id="resultDialog" aria-labelledby="resultDialogTitle">
+    <h2 id="resultDialogTitle">Хотите добавить заметку к результату?</h2>
+    <form id="resultForm">
+      <div class="form-group">
+        <label class="form-label" for="resultNote">Заметка к результату (необязательно)</label>
+        <textarea class="form-input" id="resultNote"></textarea>
+      </div>
+      <div class="form-error" id="resultError" role="alert"></div>
+      <div class="form-actions">
+        <button type="button" class="btn btn-ghost" id="resultCancel">Отмена</button>
+        <button type="submit" class="btn btn-primary">Сохранить результат</button>
+      </div>
+    </form>
+  </dialog>
+
   <script>
     const profilesPanel = document.querySelector('.profile-panel');
     const layout = document.getElementById('examLayout');
@@ -1687,6 +1702,34 @@
       }, 'Не удалось удалить обследование. Попробуйте ещё раз.');
     });
 
+    const resultDialog = document.getElementById('resultDialog');
+    const resultForm = document.getElementById('resultForm');
+    const resultNote = document.getElementById('resultNote');
+    const resultError = document.getElementById('resultError');
+    let pendingResult = null;
+
+    bindDialog(resultDialog, resultForm, 'resultCancel');
+    resultDialog.addEventListener('close', () => { pendingResult = null; });
+
+    function openResultDialog(patientId, exam, file) {
+      pendingResult = { patientId, exam, file };
+      resultNote.value = exam.result ?? '';
+      resultError.textContent = '';
+      statusMessage.textContent = '';
+      resultDialog.showModal();
+      resultNote.focus();
+    }
+
+    resultForm.addEventListener('submit', event => {
+      event.preventDefault();
+      if (!pendingResult) return;
+      const { patientId, exam, file } = pendingResult;
+      const note = resultNote.value.trim();
+      saveDialog(resultDialog, resultForm, resultError, () => saveResult(patientId, exam, file, note),
+        file ? 'Не удалось сохранить файл. Проверьте, что это PDF, и попробуйте ещё раз.' :
+          'Не удалось сохранить результат. Попробуйте ещё раз.');
+    });
+
     function startUpload(exam) {
       uploadTarget = { patientId: activePatientId, id: exam.id };
       fileInput.value = '';
@@ -1707,7 +1750,7 @@
       switch (event.target.closest('[data-act]')?.dataset.act) {
         case 'edit': openEditor(exam); break;
         case 'upload': startUpload(exam); break;
-        case 'done': saveResult(activePatientId, exam); break;
+        case 'done': openResultDialog(activePatientId, exam); break;
         default: selectExam(exam.id, true);
       }
     });
@@ -1727,7 +1770,7 @@
         statusMessage.textContent = 'Размер PDF превышает 10 МБ.';
         return;
       }
-      saveResult(target.patientId, exam, file);
+      openResultDialog(target.patientId, exam, file);
     });
 
     function showSaving(examId, saving) {
@@ -1740,7 +1783,7 @@
       if (upload && selectedExamId === examId) upload.disabled = saving;
     }
 
-    async function saveResult(patientId, exam, file) {
+    async function saveResult(patientId, exam, file, note) {
       if (savingExams.has(exam.id)) return;
       const path = `${analysesPath(patientId)}/${exam.id}`;
       savingExams.add(exam.id);
@@ -1753,24 +1796,18 @@
           body.append('file', file);
           const replacing = exam.status === 'completed';
           if (!replacing) body.append('completed_date', today());
+          if (note) body.append('result', note);
+          else if (replacing) body.append('clear_result', 'true');
           saved = await api(`${path}/attachment`, { method: replacing ? 'PUT' : 'POST', body });
         } else {
-          saved = await api(`${path}/complete`, json('POST', { completed_date: today() }));
+          saved = await api(`${path}/complete`, json('POST', { completed_date: today(), result: note || null }));
         }
         if (activePatientId === patientId) setGroupOpen(document.getElementById('groupHistory'), true);
         cacheChange(patientId, exam.id, saved, Boolean(file));
-      } catch (error) {
-        if (activePatientId !== patientId) return;
-        if (error.status === 409 || error.status === 404) {
-          await loadExams(true);
-        } else {
-          statusMessage.textContent = error.status === 413 ? 'Размер PDF превышает 10 МБ.' :
-            error.status === 422 && file ? 'Файл не удалось прочитать как PDF.' :
-              'Не удалось сохранить результат. Попробуйте ещё раз.';
-        }
       } finally {
         savingExams.delete(exam.id);
         showSaving(exam.id, false);
+        statusMessage.textContent = '';
       }
     }
 

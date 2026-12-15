@@ -525,6 +525,7 @@ class UpdateAnalysisRequest(BaseModel):
 
 class CompleteAnalysisRequest(BaseModel):
     completed_date: date | None = None
+    result: str | None = None
 
 
 class AnalysisResponse(BaseModel):
@@ -578,7 +579,7 @@ def complete_analysis(
     completed_date = request.completed_date if request else None
     return call_patient_core(
         medspase_core.complete_analysis, user_id, patient_id, analysis_id,
-        (completed_date or date.today()).isoformat(),
+        (completed_date or date.today()).isoformat(), request.result if request else None,
     )
 
 
@@ -599,11 +600,12 @@ def upload_analysis_pdf(
     patient_id: PatientId, analysis_id: AnalysisId, user_id: AuthenticatedUserId,
     file: Annotated[UploadFile, File(description="Result PDF, up to 10 MiB")],
     completed_date: Annotated[date | None, Form()] = None,
+    result: Annotated[str | None, Form()] = None,
 ):
     file_name, content = read_analysis_pdf(file)
     return call_patient_core(
         medspase_core.attach_analysis_pdf, user_id, patient_id, analysis_id,
-        (completed_date or date.today()).isoformat(), file_name, content,
+        (completed_date or date.today()).isoformat(), file_name, content, result,
     )
 
 
@@ -612,11 +614,13 @@ def upload_analysis_pdf(
 def replace_analysis_pdf(
     patient_id: PatientId, analysis_id: AnalysisId, user_id: AuthenticatedUserId,
     file: Annotated[UploadFile, File(description="Result PDF, up to 10 MiB")],
+    result: Annotated[str | None, Form()] = None,
+    clear_result: Annotated[bool, Form()] = False,
 ):
     file_name, content = read_analysis_pdf(file)
     return call_patient_core(
         medspase_core.replace_analysis_pdf, user_id, patient_id, analysis_id,
-        file_name, content,
+        file_name, content, "" if clear_result else result,
     )
 
 

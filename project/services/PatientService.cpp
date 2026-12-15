@@ -260,7 +260,8 @@ void PatientService::deleteAnalysis(std::int64_t analysisId) {
 }
 
 AnalysisEntry PatientService::completeAnalysis(std::int64_t analysisId, const std::string& completedDate,
-                                                const std::optional<AnalysisAttachment>& attachment) {
+                                                const std::optional<AnalysisAttachment>& attachment,
+                                                const std::optional<std::string>& result) {
     return withPatient<AnalysisRepository>(Mode::Write, [&](AnalysisRepository& repository) {
         const auto current = requireAnalysis(repository, patientId, analysisId);
         if (current.status == AnalysisStatus::Completed) {
@@ -273,11 +274,15 @@ AnalysisEntry PatientService::completeAnalysis(std::int64_t analysisId, const st
         if (!completed) {
             throw std::runtime_error("Analysis completion was not saved");
         }
+        if (result && !repository.updateAnalysis(patientId, analysisId, current.name, std::nullopt, current.note, result)) {
+            throw std::runtime_error("Analysis result note was not saved");
+        }
         return requireAnalysis(repository, patientId, analysisId);
     });
 }
 
-AnalysisEntry PatientService::replaceAnalysisAttachment(std::int64_t analysisId, const AnalysisAttachment& attachment) {
+AnalysisEntry PatientService::replaceAnalysisAttachment(std::int64_t analysisId, const AnalysisAttachment& attachment,
+                                                        const std::optional<std::string>& result) {
     return withPatient<AnalysisRepository>(Mode::Write, [&](AnalysisRepository& repository) {
         const auto current = requireAnalysis(repository, patientId, analysisId);
         if (current.status != AnalysisStatus::Completed) {
@@ -285,6 +290,9 @@ AnalysisEntry PatientService::replaceAnalysisAttachment(std::int64_t analysisId,
         }
         if (!repository.saveAnalysisAttachment(patientId, analysisId, attachment)) {
             throw std::runtime_error("Analysis attachment was not saved");
+        }
+        if (result && !repository.updateAnalysis(patientId, analysisId, current.name, std::nullopt, current.note, result)) {
+            throw std::runtime_error("Analysis result note was not saved");
         }
         return requireAnalysis(repository, patientId, analysisId);
     });

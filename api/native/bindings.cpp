@@ -279,26 +279,29 @@ namespace {
     }
 
     py::dict completeAnalysis(const std::string& dbPath, std::int64_t userId, std::int64_t patientId,
-                              std::int64_t analysisId, const std::string& completedDate) {
+                              std::int64_t analysisId, const std::string& completedDate,
+                              const std::optional<std::string>& result) {
         PatientService service(dbPath, userId, patientId);
-        return formatAnalysis(service.completeAnalysis(analysisId, completedDate));
+        return formatAnalysis(service.completeAnalysis(analysisId, completedDate, std::nullopt, result));
     }
 
     py::dict attachAnalysisPdf(const std::string& dbPath, std::int64_t userId, std::int64_t patientId,
                                std::int64_t analysisId, const std::string& completedDate,
-                               const std::string& fileName, const py::bytes& content) {
+                               const std::string& fileName, const py::bytes& content,
+                               const std::optional<std::string>& result) {
         const std::string_view data = content;
         PatientService service(dbPath, userId, patientId);
         return formatAnalysis(service.completeAnalysis(
-            analysisId, completedDate, AnalysisAttachment{fileName, {data.begin(), data.end()}}));
+            analysisId, completedDate, AnalysisAttachment{fileName, {data.begin(), data.end()}}, result));
     }
 
     py::dict replaceAnalysisPdf(const std::string& dbPath, std::int64_t userId, std::int64_t patientId,
-                                std::int64_t analysisId, const std::string& fileName, const py::bytes& content) {
+                                std::int64_t analysisId, const std::string& fileName, const py::bytes& content,
+                                const std::optional<std::string>& result) {
         const std::string_view data = content;
         PatientService service(dbPath, userId, patientId);
         return formatAnalysis(service.replaceAnalysisAttachment(
-            analysisId, AnalysisAttachment{fileName, {data.begin(), data.end()}}));
+            analysisId, AnalysisAttachment{fileName, {data.begin(), data.end()}}, result));
     }
 
     py::tuple getAnalysisAttachment(const std::string& dbPath, std::int64_t userId, std::int64_t patientId,
@@ -352,8 +355,11 @@ PYBIND11_MODULE(medspase_core, m) {
           py::arg("name"), py::arg("due_date"), py::arg("note") = "");
     m.def("update_analysis", &updateAnalysis);
     m.def("delete_analysis", &deleteAnalysis);
-    m.def("complete_analysis", &completeAnalysis);
-    m.def("attach_analysis_pdf", &attachAnalysisPdf);
-    m.def("replace_analysis_pdf", &replaceAnalysisPdf);
+    m.def("complete_analysis", &completeAnalysis, py::arg("db_path"), py::arg("user_id"), py::arg("patient_id"),
+          py::arg("analysis_id"), py::arg("completed_date"), py::arg("result") = py::none());
+    m.def("attach_analysis_pdf", &attachAnalysisPdf, py::arg("db_path"), py::arg("user_id"), py::arg("patient_id"),
+          py::arg("analysis_id"), py::arg("completed_date"), py::arg("file_name"), py::arg("content"), py::arg("result") = py::none());
+    m.def("replace_analysis_pdf", &replaceAnalysisPdf, py::arg("db_path"), py::arg("user_id"), py::arg("patient_id"),
+          py::arg("analysis_id"), py::arg("file_name"), py::arg("content"), py::arg("result") = py::none());
     m.def("get_analysis_attachment", &getAnalysisAttachment);
 }
