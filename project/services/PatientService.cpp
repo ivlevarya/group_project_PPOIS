@@ -1,6 +1,7 @@
 #include "PatientService.h"
 
 #include "../repositories/PatientRepository.h"
+#include "../repositories/UserRepositiry.h"
 
 #include <algorithm>
 #include <type_traits>
@@ -63,6 +64,53 @@ auto PatientService::withPatient(Database::TransactionMode mode, Action action) 
         transaction.commit();
         return result;
     }
+}
+
+PatientWithId PatientService::createFamilyProfile(const std::string& dbPath, std::int64_t userId,
+                                                  const PersonName& name, std::optional<int> age,
+                                                  std::optional<double> height, std::optional<double> weight) {
+    Patient patient(name.fullName(), std::nullopt, height, weight, false, age);
+    patient.setProfileName(name);
+
+    Database database(dbPath);
+    Database::Transaction transaction(database, Mode::Write);
+    if (!UserRepository(database).getNameById(userId)) {
+        throw PatientResourceNotFound("Account not found");
+    }
+    auto id = PatientRepository(database).addPatient(patient, userId);
+    transaction.commit();
+    return {id, std::move(patient)};
+}
+
+void PatientService::updateProfile(const PersonName& name, std::optional<int> age,
+                                   std::optional<double> height, std::optional<double> weight) {
+    withPatient<PatientRepository>(Mode::Write, [&](PatientRepository& repository) {
+        auto patient = repository.getPatientById(patientId);
+        if (!patient) {
+            throw PatientResourceNotFound("Patient not found");
+        }
+
+        patient->setRecordedAge(age);
+        patient->setHeightCm(height);
+        patient->setWeightKg(weight);
+        if (patient->getIsSelf()) {
+            patient->setName(name.fullName());
+            UserRepository(database).updateName(userId, name);
+        } else {
+            patient->setProfileName(name);
+        }
+        repository.updatePatient(patientId, *patient);
+    });
+}
+
+void PatientService::deleteFamilyProfile() {
+    withPatient<PatientRepository>(Mode::Write, [&](PatientRepository& repository) {
+        const auto patient = repository.getPatientById(patientId);
+        if (!patient || patient->getIsSelf()) {
+            throw PatientResourceNotFound("Family profile not found");
+        }
+        repository.deletePatient(patientId);
+    });
 }
 
 std::vector<MeasurementType> PatientService::getMeasurementTypes() {

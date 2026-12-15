@@ -56,9 +56,14 @@ if not JWT_SECRET or len(JWT_SECRET) < 32:
     raise RuntimeError("JWT secret is not configured")
 
 
+OptionalMiddleName = Annotated[str, StringConstraints(strip_whitespace=True, max_length=40)] | None
+ProfileName = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1)]
+
+
 class RegisterRequest(BaseModel):
     first_name: str
     last_name: str
+    middle_name: OptionalMiddleName = None
     email: EmailStr
     password: str = Field(min_length=8)
     confirm_password: str
@@ -77,6 +82,7 @@ def register(request: RegisterRequest):
 
     first_name = request.first_name.strip()
     last_name = request.last_name.strip()
+    middle_name = request.middle_name or None
     email = str(request.email).lower()
 
     if not first_name or not last_name:
@@ -90,7 +96,7 @@ def register(request: RegisterRequest):
     password_hash = password_hasher.hash(request.password)
 
     try:
-        user_id = medspase_core.create_user(DB_PATH, first_name, last_name, email, password_hash)
+        user_id = medspase_core.create_user(DB_PATH, first_name, last_name, email, password_hash, middle_name)
     except Exception as exc:
         if "UNIQUE constraint failed" in str(exc):
             raise HTTPException(
@@ -106,6 +112,7 @@ def register(request: RegisterRequest):
         "id": user_id,
         "first_name": first_name,
         "last_name": last_name,
+        "middle_name": middle_name,
         "email": email
     }
 
@@ -281,15 +288,56 @@ def list_patients(user_id: AuthenticatedUserId):
     return medspase_core.list_patients(DB_PATH, user_id)
 
 
+class BrowserPatient(PatientSummary):
+    first_name: str | None = None
+    last_name: str | None = None
+    middle_name: str | None = None
+    age: int | None = None
+    height_cm: float | None = None
+    weight_kg: float | None = None
+
+
 class BrowserSession(BaseModel):
     user_id: str
-    patients: list[PatientSummary]
+    patients: list[BrowserPatient]
 
 
 @app.get("/auth/session", response_model=BrowserSession, tags=["Auth"])
 def read_browser_session(user_id: AuthenticatedUserId, response: Response):
     response.headers["Cache-Control"] = "no-store"
     return {"user_id": str(user_id), "patients": list_patients(user_id)}
+
+
+class PatientProfileRequest(BaseModel):
+    first_name: ProfileName
+    last_name: ProfileName
+    middle_name: OptionalMiddleName = None
+    age: Annotated[int, Field(ge=0, le=120, strict=True)] | None = None
+    height_cm: Annotated[FiniteFloat, Field(gt=0)] | None = None
+    weight_kg: Annotated[FiniteFloat, Field(gt=0)] | None = None
+
+
+@app.post("/patients", response_model=BrowserPatient, status_code=201)
+def create_family_profile(request: PatientProfileRequest, user_id: AuthenticatedUserId):
+    return call_patient_core(
+        medspase_core.create_family_profile, user_id,
+        request.first_name, request.last_name, request.middle_name or None,
+        request.age, request.height_cm, request.weight_kg,
+    )
+
+
+@app.put("/patients/{patient_id}/profile", status_code=204, response_class=Response)
+def update_patient_profile(patient_id: PatientId, request: PatientProfileRequest, user_id: AuthenticatedUserId):
+    call_patient_core(
+        medspase_core.update_patient_profile, user_id, patient_id,
+        request.first_name, request.last_name, request.middle_name or None,
+        request.age, request.height_cm, request.weight_kg,
+    )
+
+
+@app.delete("/patients/{patient_id}", status_code=204, response_class=Response)
+def delete_family_profile(patient_id: PatientId, user_id: AuthenticatedUserId):
+    call_patient_core(medspase_core.delete_family_profile, user_id, patient_id)
 
 
 @app.get("/patients/{patient_id}/measurement-types", response_model=list[MeasurementTypeResponse])

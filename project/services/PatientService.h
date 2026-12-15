@@ -11,6 +11,9 @@
 #include <string>
 #include <vector>
 
+struct PersonName;
+struct PatientWithId;
+
 class PatientResourceNotFound : public std::runtime_error {
 public:
     using std::runtime_error::runtime_error;
@@ -24,6 +27,13 @@ public:
 class PatientService {
 public:
     PatientService(const std::string& dbPath, std::int64_t userId, std::int64_t patientId);
+
+    static PatientWithId createFamilyProfile(const std::string& dbPath, std::int64_t userId,
+                                             const PersonName& name, std::optional<int> age,
+                                             std::optional<double> height, std::optional<double> weight);
+    void updateProfile(const PersonName& name, std::optional<int> age,
+                       std::optional<double> height, std::optional<double> weight);
+    void deleteFamilyProfile();
 
     std::vector<MeasurementType> getMeasurementTypes();
     MeasurementType createMeasurementType(const std::string& name, const std::string& unit);

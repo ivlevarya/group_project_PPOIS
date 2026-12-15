@@ -1,24 +1,29 @@
 #include "User.h"
 #include "../utils/ValidationUtils.h"
 
-User::User(const std::string& firstName, const std::string& lastName, const std::string& email, const std::string& passwordHash)
-    : firstName(firstName), lastName(lastName), email(email), passwordHash(passwordHash)
-{
-    ValidationUtils::validateRequiredText(this->firstName, "First name");
+#include <utility>
 
-    ValidationUtils::validateRequiredText(this->lastName, "Last name");
+User::User(const std::string& firstName, const std::string& lastName, const std::string& email,
+           const std::string& passwordHash, std::optional<std::string> middleName)
+    : name{firstName, lastName, std::move(middleName)}, email(email), passwordHash(passwordHash)
+{
+    name.validate();
 
     ValidationUtils::validateRequiredText(this->email, "Email");
 
     ValidationUtils::validateRequiredText(this->passwordHash, "Password hash");
 }
 
+const PersonName& User::getName() const {
+    return name;
+}
+
 const std::string& User::getFirstName() const {
-    return firstName;
+    return name.firstName;
 }
 
 const std::string& User::getLastName() const {
-    return lastName;
+    return name.lastName;
 }
 
 const std::string& User::getEmail() const {

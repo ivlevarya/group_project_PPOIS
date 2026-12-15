@@ -6,6 +6,29 @@
 #include <stdexcept>
 #include <string>
 
+namespace {
+    int bindProfileName(sqlite3_stmt* statement, int index, const std::optional<PersonName>& name) {
+        const char* parts[] = {
+            name ? name->firstName.c_str() : nullptr,
+            name ? name->lastName.c_str() : nullptr,
+            name && name->middleName ? name->middleName->c_str() : nullptr
+        };
+        for (const auto* part : parts) {
+            const auto result = sqlite3_bind_text(statement, index++, part, -1, SQLITE_TRANSIENT);
+            if (result != SQLITE_OK) return result;
+        }
+        return SQLITE_OK;
+    }
+
+    std::optional<PersonName> readProfileName(sqlite3_stmt* statement, int column) {
+        const auto* first = reinterpret_cast<const char*>(sqlite3_column_text(statement, column));
+        const auto* last = reinterpret_cast<const char*>(sqlite3_column_text(statement, column + 1));
+        if (!first || !last) return std::nullopt;
+        const auto* middle = reinterpret_cast<const char*>(sqlite3_column_text(statement, column + 2));
+        return PersonName{first, last, middle ? std::optional<std::string>(middle) : std::nullopt};
+    }
+}
+
 PatientRepository::PatientRepository(Database& database) : database(database) {}
 
 
@@ -34,8 +57,8 @@ std::int64_t PatientRepository::addPatient(const Patient& patient, std::int64_t 
     sqlite3* db = database.getConnection();
 
     const char* sql =
-        "INSERT INTO patients (name, birth_date, user_id, height_cm, weight_kg, is_self) "
-        "VALUES (?, ?, ?, ?, ?, ?);";
+        "INSERT INTO patients (name, birth_date, user_id, height_cm, weight_kg, is_self, age, "
+        "first_name, last_name, middle_name) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?);";
 
     sqlite3_stmt* statement = nullptr;
     int result = sqlite3_prepare_v2(db, sql, -1, &statement, nullptr);
@@ -61,9 +84,12 @@ std::int64_t PatientRepository::addPatient(const Patient& patient, std::int64_t 
         ? sqlite3_bind_double(statement, 5, *weightKg)
         : sqlite3_bind_null(statement, 5);
     int r6 = sqlite3_bind_int(statement, 6, patient.getIsSelf() ? 1 : 0);
+    const auto age = patient.getRecordedAge();
+    int r7 = age ? sqlite3_bind_int(statement, 7, *age) : sqlite3_bind_null(statement, 7);
+    const int nameResult = bindProfileName(statement, 8, patient.getProfileName());
 
     if (r1 != SQLITE_OK || r2 != SQLITE_OK || r3 != SQLITE_OK ||
-        r4 != SQLITE_OK || r5 != SQLITE_OK || r6 != SQLITE_OK) {
+        r4 != SQLITE_OK || r5 != SQLITE_OK || r6 != SQLITE_OK || r7 != SQLITE_OK || nameResult != SQLITE_OK) {
         std::string error = sqlite3_errmsg(db);
         sqlite3_finalize(statement);
         throw std::runtime_error(error);
@@ -91,7 +117,7 @@ std::optional<Patient> PatientRepository::getPatientById(std::int64_t id) {
     sqlite3* db = database.getConnection();
 
     const char* sql =
-        "SELECT name, birth_date, height_cm, weight_kg, is_self "
+        "SELECT name, birth_date, height_cm, weight_kg, is_self, age, first_name, last_name, middle_name "
         "FROM patients WHERE id = ?;";
 
     sqlite3_stmt* statement = nullptr;
@@ -137,13 +163,20 @@ std::optional<Patient> PatientRepository::getPatientById(std::int64_t id) {
         }
 
         bool isSelf = sqlite3_column_int(statement, 4) == 1;
+        std::optional<int> age;
+        if (sqlite3_column_type(statement, 5) != SQLITE_NULL) {
+            age = sqlite3_column_int(statement, 5);
+        }
+        const auto profileName = readProfileName(statement, 6);
 
         result = sqlite3_finalize(statement);
         if (result != SQLITE_OK) {
             throw std::runtime_error(sqlite3_errmsg(db));
         }
 
-        return Patient(name, birthDate, heightCm, weightKg, isSelf);
+        Patient patient(name, birthDate, heightCm, weightKg, isSelf, age);
+        if (profileName) patient.setProfileName(*profileName);
+        return patient;
     }
 
     if (result == SQLITE_DONE) {
@@ -161,7 +194,8 @@ bool PatientRepository::updatePatient(std::int64_t id, const Patient& patient) {
 
     // The is_self value is not changed when editing a patient's medical data.
     const char* sql =
-        "UPDATE patients SET name = ?, birth_date = ?, height_cm = ?, weight_kg = ? "
+        "UPDATE patients SET name = ?, birth_date = ?, height_cm = ?, weight_kg = ?, age = ?, "
+        "first_name = ?, last_name = ?, middle_name = ? "
         "WHERE id = ?;";
 
     sqlite3_stmt* statement = nullptr;
@@ -186,10 +220,13 @@ bool PatientRepository::updatePatient(std::int64_t id, const Patient& patient) {
     int r4 = weightKg.has_value()
         ? sqlite3_bind_double(statement, 4, *weightKg)
         : sqlite3_bind_null(statement, 4);
-    int r5 = sqlite3_bind_int64(statement, 5, id);
+    const auto age = patient.getRecordedAge();
+    int r5 = age ? sqlite3_bind_int(statement, 5, *age) : sqlite3_bind_null(statement, 5);
+    const int nameResult = bindProfileName(statement, 6, patient.getProfileName());
+    int r6 = sqlite3_bind_int64(statement, 9, id);
 
     if (r1 != SQLITE_OK || r2 != SQLITE_OK || r3 != SQLITE_OK ||
-        r4 != SQLITE_OK || r5 != SQLITE_OK) {
+        r4 != SQLITE_OK || r5 != SQLITE_OK || r6 != SQLITE_OK || nameResult != SQLITE_OK) {
         std::string error = sqlite3_errmsg(db);
         sqlite3_finalize(statement);
         throw std::runtime_error(error);
@@ -255,7 +292,7 @@ std::vector<PatientWithId> PatientRepository::getPatientsByUserId(std::int64_t u
     sqlite3* db = database.getConnection();
 
     const char* sql =
-        "SELECT id, name, birth_date, height_cm, weight_kg, is_self "
+        "SELECT id, name, birth_date, height_cm, weight_kg, is_self, age, first_name, last_name, middle_name "
         "FROM patients WHERE user_id = ? ORDER BY id;";
 
     sqlite3_stmt* statement = nullptr;
@@ -302,8 +339,15 @@ std::vector<PatientWithId> PatientRepository::getPatientsByUserId(std::int64_t u
         }
 
         bool isSelf = sqlite3_column_int(statement, 5) == 1;
+        std::optional<int> age;
+        if (sqlite3_column_type(statement, 6) != SQLITE_NULL) {
+            age = sqlite3_column_int(statement, 6);
+        }
 
-        Patient patient(name, birthDate, heightCm, weightKg, isSelf);
+        Patient patient(name, birthDate, heightCm, weightKg, isSelf, age);
+        if (const auto profileName = readProfileName(statement, 7)) {
+            patient.setProfileName(*profileName);
+        }
         patients.push_back({ id, patient });
     }
 

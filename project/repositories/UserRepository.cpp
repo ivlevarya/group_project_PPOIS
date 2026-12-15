@@ -6,17 +6,45 @@
 #include "../models/Patient.h"
 
 #include <stdexcept>
+#include <memory>
 #include <string>
 #include <optional>
 #include <cstdint>
+
+namespace {
+    using Statement = std::unique_ptr<sqlite3_stmt, decltype(&sqlite3_finalize)>;
+
+    void checkResult(sqlite3* db, int result, int expected = SQLITE_OK) {
+        if (result != expected) {
+            throw std::runtime_error(sqlite3_errmsg(db));
+        }
+    }
+
+    Statement prepareStatement(sqlite3* db, const char* sql) {
+        sqlite3_stmt* statement = nullptr;
+        checkResult(db, sqlite3_prepare_v2(db, sql, -1, &statement, nullptr));
+        return Statement(statement, sqlite3_finalize);
+    }
+
+    std::optional<std::string> readOptionalText(sqlite3_stmt* statement, int column) {
+        const auto* text = sqlite3_column_text(statement, column);
+        if (!text) return std::nullopt;
+        return std::string(reinterpret_cast<const char*>(text));
+    }
+
+    int bindOptionalText(sqlite3_stmt* statement, int index, const std::optional<std::string>& value) {
+        return value ? sqlite3_bind_text(statement, index, value->c_str(), -1, SQLITE_TRANSIENT)
+                     : sqlite3_bind_null(statement, index);
+    }
+}
 
 UserRepository::UserRepository(Database& database) : database(database) {}
 
 std::int64_t UserRepository::addUser(const User& user){
     sqlite3* db = database.getConnection();
 
-    const char* sql = "INSERT INTO users (first_name, last_name, email, password_hash) "
-        "VALUES (?, ?, ?, ?);";
+    const char* sql = "INSERT INTO users (first_name, last_name, email, password_hash, middle_name) "
+        "VALUES (?, ?, ?, ?, ?);";
 
     sqlite3_stmt* statement = nullptr;
 
@@ -40,6 +68,10 @@ std::int64_t UserRepository::addUser(const User& user){
 
     if (result == SQLITE_OK) {
         result = sqlite3_bind_text(statement, 4, user.getPasswordHash().c_str(), -1, SQLITE_TRANSIENT);
+    }
+
+    if (result == SQLITE_OK) {
+        result = bindOptionalText(statement, 5, user.getName().middleName);
     }
 
     if (result != SQLITE_OK) {
@@ -67,7 +99,7 @@ std::int64_t UserRepository::addUser(const User& user){
 std::optional<UserWithId> UserRepository::getUserByEmail(const std::string& email) {
     sqlite3* db = database.getConnection();
 
-    const char* sql = "SELECT id, first_name, last_name, email, password_hash FROM users WHERE email = ?;";
+    const char* sql = "SELECT id, first_name, last_name, email, password_hash, middle_name FROM users WHERE email = ?;";
 
     sqlite3_stmt* statement = nullptr;
 
@@ -110,7 +142,7 @@ std::optional<UserWithId> UserRepository::getUserByEmail(const std::string& emai
 
         std::string passwordHash = reinterpret_cast<const char*>(sqlite3_column_text(statement, 4));
 
-        UserWithId resultUser{id, User(firstName, lastName, userEmail, passwordHash)};
+        UserWithId resultUser{id, User(firstName, lastName, userEmail, passwordHash, readOptionalText(statement, 5))};
 
         sqlite3_finalize(statement);
 
@@ -120,6 +152,29 @@ std::optional<UserWithId> UserRepository::getUserByEmail(const std::string& emai
         sqlite3_finalize(statement);
         throw;
     }
+}
+
+std::optional<PersonName> UserRepository::getNameById(std::int64_t id) {
+    sqlite3* db = database.getConnection();
+    auto statement = prepareStatement(db, "SELECT first_name, last_name, middle_name FROM users WHERE id = ?;");
+    checkResult(db, sqlite3_bind_int64(statement.get(), 1, id));
+    const auto result = sqlite3_step(statement.get());
+    if (result == SQLITE_DONE) return std::nullopt;
+    checkResult(db, result, SQLITE_ROW);
+    return PersonName{*readOptionalText(statement.get(), 0), *readOptionalText(statement.get(), 1),
+                    readOptionalText(statement.get(), 2)};
+}
+
+void UserRepository::updateName(std::int64_t id, const PersonName& name) {
+    name.validate();
+
+    sqlite3* db = database.getConnection();
+    auto statement = prepareStatement(db, "UPDATE users SET first_name = ?, last_name = ?, middle_name = ? WHERE id = ?;");
+    checkResult(db, sqlite3_bind_text(statement.get(), 1, name.firstName.c_str(), -1, SQLITE_TRANSIENT));
+    checkResult(db, sqlite3_bind_text(statement.get(), 2, name.lastName.c_str(), -1, SQLITE_TRANSIENT));
+    checkResult(db, bindOptionalText(statement.get(), 3, name.middleName));
+    checkResult(db, sqlite3_bind_int64(statement.get(), 4, id));
+    checkResult(db, sqlite3_step(statement.get()), SQLITE_DONE);
 }
 
 
@@ -139,7 +194,7 @@ std::int64_t UserRepository::registerUserWithPatient(const User& user) {
         std::int64_t userId = addUser(user);
 
         Patient patient(
-            user.getFirstName() + " " + user.getLastName(),
+            user.getName().fullName(),
             std::nullopt,
             std::nullopt,
             std::nullopt,

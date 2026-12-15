@@ -22,7 +22,8 @@ std::int64_t createUser(
     const std::string& firstName,
     const std::string& lastName,
     const std::string& email,
-    const std::string& passwordHash
+    const std::string& passwordHash,
+    const std::optional<std::string>& middleName
 ) {
     Database database(dbPath);
     UserRepository repository(database);
@@ -31,7 +32,8 @@ std::int64_t createUser(
         firstName,
         lastName,
         email,
-        passwordHash
+        passwordHash,
+        middleName
     );
 
     return repository.registerUserWithPatient(user);
@@ -56,6 +58,7 @@ py::object getUserByEmail(
     user["id"] = result->id;
     user["first_name"] = result->user.getFirstName();
     user["last_name"] = result->user.getLastName();
+    user["middle_name"] = py::cast(result->user.getName().middleName);
     user["email"] = result->user.getEmail();
     user["password_hash"] =
         result->user.getPasswordHash();
@@ -74,18 +77,56 @@ namespace {
         return result;
     }
 
+    py::dict formatPatient(const PatientWithId& item, const std::optional<PersonName>& name) {
+        py::dict patient;
+        patient["id"] = item.id;
+        patient["name"] = item.patient.getName();
+        patient["is_self"] = item.patient.getIsSelf();
+        patient["age"] = py::cast(item.patient.getRecordedAge());
+        patient["height_cm"] = py::cast(item.patient.getHeightCm());
+        patient["weight_kg"] = py::cast(item.patient.getWeightKg());
+        if (name) {
+            patient["first_name"] = name->firstName;
+            patient["last_name"] = name->lastName;
+            patient["middle_name"] = py::cast(name->middleName);
+        }
+        return patient;
+    }
+
     py::list listPatients(const std::string& dbPath, std::int64_t userId) {
         Database database(dbPath);
+        Database::Transaction transaction(database, Database::TransactionMode::Read);
         PatientRepository repository(database);
+        const auto accountName = UserRepository(database).getNameById(userId);
         py::list result;
         for (const auto& item : repository.getPatientsByUserId(userId)) {
-            py::dict patient;
-            patient["id"] = item.id;
-            patient["name"] = item.patient.getName();
-            patient["is_self"] = item.patient.getIsSelf();
-            result.append(patient);
+            const auto& name = item.patient.getIsSelf() ? accountName : item.patient.getProfileName();
+            result.append(formatPatient(item, name));
         }
+        transaction.commit();
         return result;
+    }
+
+    py::dict createFamilyProfile(const std::string& dbPath, std::int64_t userId,
+                                 const std::string& firstName, const std::string& lastName,
+                                 const std::optional<std::string>& middleName, std::optional<int> age,
+                                 std::optional<double> height, std::optional<double> weight) {
+        const auto patient = PatientService::createFamilyProfile(dbPath, userId,
+            {firstName, lastName, middleName}, age, height, weight);
+        return formatPatient(patient, patient.patient.getProfileName());
+    }
+
+    void updatePatientProfile(const std::string& dbPath, std::int64_t userId, std::int64_t patientId,
+                              const std::string& firstName, const std::string& lastName,
+                              const std::optional<std::string>& middleName, std::optional<int> age,
+                              std::optional<double> height, std::optional<double> weight) {
+        PatientService service(dbPath, userId, patientId);
+        service.updateProfile({firstName, lastName, middleName}, age, height, weight);
+    }
+
+    void deleteFamilyProfile(const std::string& dbPath, std::int64_t userId, std::int64_t patientId) {
+        PatientService service(dbPath, userId, patientId);
+        service.deleteFamilyProfile();
     }
 
     py::list listMeasurementTypes(const std::string& dbPath, std::int64_t userId,
@@ -252,12 +293,16 @@ namespace {
 PYBIND11_MODULE(medspase_core, m) {
     m.doc() = "MedSpase C++ core";
 
-    m.def("create_user", &createUser);
+    m.def("create_user", &createUser, py::arg("db_path"), py::arg("first_name"), py::arg("last_name"),
+          py::arg("email"), py::arg("password_hash"), py::arg("middle_name") = py::none());
 
     m.def("get_user_by_email", &getUserByEmail);
 
     py::register_exception<PatientResourceNotFound>(m, "PatientResourceNotFound");
     m.def("list_patients", &listPatients);
+    m.def("create_family_profile", &createFamilyProfile);
+    m.def("update_patient_profile", &updatePatientProfile);
+    m.def("delete_family_profile", &deleteFamilyProfile);
     m.def("list_measurement_types", &listMeasurementTypes);
     m.def("create_measurement_type", &createMeasurementType);
     m.def("delete_custom_measurement_type", &deleteCustomMeasurementType);

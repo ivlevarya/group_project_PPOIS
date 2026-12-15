@@ -88,7 +88,7 @@ namespace {
 
 Patient::Patient(std::string name,std::optional<std::string> birthDate,std::optional<double> heightCm,
     std::optional<double> weightKg,
-    bool isSelf)
+    bool isSelf, std::optional<int> recordedAge)
     : name(std::move(name)),
     birthDate(std::move(birthDate)),
     heightCm(heightCm),
@@ -100,6 +100,7 @@ Patient::Patient(std::string name,std::optional<std::string> birthDate,std::opti
     validateBirthDate(this->birthDate);
     validatePositiveValue(this->heightCm, "height");
     validatePositiveValue(this->weightKg, "weight");
+    setRecordedAge(recordedAge);
 }
 
 // Getters
@@ -122,6 +123,21 @@ std::optional<double> Patient::getWeightKg() const {
 
 bool Patient::getIsSelf() const {
     return isSelf;
+}
+
+std::optional<int> Patient::getRecordedAge() const {
+    return recordedAge;
+}
+
+const std::optional<PersonName>& Patient::getProfileName() const {
+    return profileName;
+}
+
+void Patient::setRecordedAge(std::optional<int> newAge) {
+    if (newAge && (*newAge < 0 || *newAge > 120)) {
+        throw std::invalid_argument("Age must be between 0 and 120");
+    }
+    recordedAge = newAge;
 }
 
 // Calculate age
@@ -153,6 +169,14 @@ void Patient::setName(std::string newName) {
     );
 
     name = std::move(newName);
+    profileName.reset();
+}
+
+void Patient::setProfileName(const PersonName& newName) {
+    newName.validate();
+    auto fullName = newName.fullName();
+    profileName = newName;
+    name = std::move(fullName);
 }
 
 void Patient::setBirthDate(

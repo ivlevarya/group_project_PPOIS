@@ -819,6 +819,7 @@
     .mini-avatar:hover { transform: scale(1.06); }
     .mini-avatar.active { background: #7B84B3; color: #fff; }
     .mini-add { background: #EEF2FF; font-size: 22px; font-weight: 400; }
+    .mini-edit { display: none; background: #EEF2FF; }
 
     .pp-full {
       width: var(--pp-expanded);
@@ -1151,6 +1152,7 @@
         will-change: auto;
       }
       .pp-full { display: none; }
+      .mini-edit { display: flex; }
       .pp-mini,
       .profile-panel:hover .pp-mini,
       .profile-panel:focus-within .pp-mini {
@@ -1405,9 +1407,10 @@
         <label class="pd-field wide">Имя<input class="mf-input" name="first" required maxlength="40" autocomplete="off"></label>
         <label class="pd-field wide">Отчество<input class="mf-input" name="middle" maxlength="40" autocomplete="off"></label>
         <label class="pd-field">Возраст<input class="mf-input" name="age" type="number" min="0" max="120"></label>
-        <label class="pd-field">Рост, см<input class="mf-input" name="height" type="number" min="30" max="250"></label>
+        <label class="pd-field">Рост, см<input class="mf-input" name="height" type="number" min="30" max="250" step="0.1"></label>
         <label class="pd-field">Вес, кг<input class="mf-input" name="weight" type="number" min="1" max="400" step="0.1"></label>
       </div>
+      <div class="mf-error" id="profileError" role="alert"></div>
       <div class="pd-actions">
         <button type="submit" class="btn btn-primary">Сохранить</button>
         <button type="button" class="btn btn-ghost" id="pdCancel">Отмена</button>
@@ -1482,24 +1485,27 @@
       return `${value} ${metrics[key].unit}`;
     }
 
-    /* ---------- Данные (хранятся в браузере) ---------- */
+    /* ---------- Профили и локальные настройки ---------- */
     let storeKey;
     let state;
-    let patientIds;
+
+    function profileFromPatient(patient) {
+      const [first = '', ...last] = patient.name.trim().split(/\s+/);
+      return {
+        id: `patient-${patient.id}`, patientId: patient.id, isSelf: patient.is_self,
+        first: patient.first_name ?? first, last: patient.last_name ?? last.join(' '),
+        middle: patient.middle_name ?? '', age: patient.age,
+        height: patient.height_cm, weight: patient.weight_kg
+      };
+    }
 
     function loadState(patients) {
-      const profiles = patients.map(patient => {
-        const [first = '', ...last] = patient.name.trim().split(/\s+/);
-        return { id: `patient-${patient.id}`, first, last: last.join(' '), middle: '',
-                 age: null, height: null, weight: null };
-      });
+      const profiles = patients.map(profileFromPatient);
       try {
         const saved = JSON.parse(localStorage.getItem(storeKey));
-        if (saved && Array.isArray(saved.profiles) && saved.profiles.length) {
-          const profilesById = new Map(saved.profiles.map(profile => [profile.id, profile]));
+        if (saved && Array.isArray(saved.profiles)) {
           const localProfiles = saved.profiles.filter(profile => !profile.id.startsWith('patient-'));
-          saved.profiles = profiles.map(profile => profilesById.get(profile.id) || profile).concat(localProfiles);
-          return saved;
+          return { ...saved, profiles: profiles.concat(localProfiles) };
         }
       } catch (e) {}
 
@@ -1508,7 +1514,8 @@
     }
 
     function saveState() {
-      try { localStorage.setItem(storeKey, JSON.stringify(state)); } catch (e) {}
+      const profiles = state.profiles.filter(profile => !profile.patientId);
+      try { localStorage.setItem(storeKey, JSON.stringify({ ...state, profiles })); } catch (e) {}
     }
 
     /* ---------- Фильтр показателей для режима «Весь месяц» ---------- */
@@ -1557,10 +1564,10 @@
       return entriesByDate[dateKey(date)] || {};
     }
 
-    async function measurementApi(path, options = {}) {
+    async function dashboardApi(path, options = {}) {
       const response = await fetch(path, { cache: 'no-store', ...options });
       if (response.status === 401) location.replace('/#login');
-      if (!response.ok) throw new Error('Measurement request failed');
+      if (!response.ok) throw new Error('Dashboard request failed');
       return response.status === 204 ? null : response.json();
     }
 
@@ -1575,12 +1582,12 @@
       measurementRequest?.abort();
       measurementRequest = new AbortController();
       const { signal } = measurementRequest;
-      const patient = patientIds.get(activeProfile().id);
+      const patient = activeProfile().patientId;
       metrics = {};
       entriesByDate = {};
       measurementsReady = false;
       addMetricButton.disabled = true;
-      metricStatus.textContent = patient ? 'Загрузка показателей…' : 'Показатели доступны для профилей из базы.';
+      metricStatus.textContent = patient ? 'Загрузка показателей…' : 'Сохраните профиль, чтобы добавить показатели.';
       renderAll();
       if (!patient) return;
 
@@ -1589,10 +1596,10 @@
       const query = new URLSearchParams({ from_date: from, to_date: to });
       const path = `/patients/${patient}`;
       try {
-        const types = await measurementApi(`${path}/measurement-types`, { signal });
+        const types = await dashboardApi(`${path}/measurement-types`, { signal });
         const catalog = Object.fromEntries(types.map(type => [type.builtin_code || `custom-${type.id}`, metricFromType(type)]));
         const history = await Promise.all(Object.entries(catalog).map(async ([key, metric]) => [
-          key, await measurementApi(`${path}/measurements/${metric.id}?${query}`, { signal })
+          key, await dashboardApi(`${path}/measurements/${metric.id}?${query}`, { signal })
         ]));
         if (signal.aborted) return;
 
@@ -1623,7 +1630,7 @@
           options.headers = { 'Content-Type': 'application/json' };
           options.body = JSON.stringify(data);
         }
-        const result = await measurementApi(path, options);
+        const result = await dashboardApi(path, options);
         onSuccess(result);
         await loadMeasurements();
       } catch {
@@ -1856,7 +1863,7 @@
 
     function buildMetricForm(key, entry) {
       const m = metrics[key];
-      const patient = patientIds.get(activeProfile().id);
+      const patient = activeProfile().patientId;
       const path = `/patients/${patient}/measurements/${m.id}/${dateKey(selected)}`;
       const form = document.createElement('form');
       form.className = 'metric-form';
@@ -1910,6 +1917,9 @@
     function renderProfiles() {
       const act = activeProfile();
       const others = state.profiles.filter(p => p.id !== act.id);
+      const editIcon = `<svg aria-hidden="true" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/>
+      </svg>`;
 
       const miniBtn = (p, cls) => `
         <button type="button" class="mini-avatar${cls}"
@@ -1918,6 +1928,8 @@
 
       document.getElementById('ppMini').innerHTML =
         miniBtn(act, ' active') +
+        `<button type="button" class="mini-avatar mini-edit" aria-label="Редактировать профиль"
+                 onclick="openProfileDialog('edit')">${editIcon}</button>` +
         `<div class="mini-scroll">${others.map(p => miniBtn(p, '')).join('')}</div>` +
         `<button type="button" class="mini-avatar mini-add" title="Добавить профиль" aria-label="Добавить профиль"
                  onclick="openProfileDialog('add')">+</button>`;
@@ -1925,9 +1937,7 @@
       document.getElementById('ppFull').innerHTML = `
         <div class="pp-card">
           <button type="button" class="pp-edit" aria-label="Редактировать профиль" onclick="openProfileDialog('edit')">
-            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-              <path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/>
-            </svg>
+            ${editIcon}
           </button>
           <div class="pp-avatar">${esc(initials(act))}</div>
           <div class="pp-name">${esc(fullName(act))}</div>
@@ -1951,23 +1961,46 @@
     /* ---------- Диалог профиля ---------- */
     const dialog = document.getElementById('profileDialog');
     const pForm = document.getElementById('profileForm');
+    const profileError = document.getElementById('profileError');
+    const profileSubmit = pForm.querySelector('button[type="submit"]');
+    const profileCancel = document.getElementById('pdCancel');
+    const profileDelete = document.getElementById('pdDelete');
     let dialogMode = 'add';
 
     function openProfileDialog(mode) {
       dialogMode = mode;
+      profileError.textContent = '';
       const p = mode === 'edit' ? activeProfile() : { last: '', first: '', middle: '', age: '', height: '', weight: '' };
       document.getElementById('pdTitle').textContent = mode === 'edit' ? 'Редактировать профиль' : 'Новый профиль';
       ['last', 'first', 'middle', 'age', 'height', 'weight'].forEach(f => { pForm.elements[f].value = p[f] ?? ''; });
-      document.getElementById('pdDelete').style.display =
-        mode === 'edit' && !patientIds.has(p.id) && state.profiles.length > 1 ? '' : 'none';
+      profileDelete.style.display = mode === 'edit' && !p.isSelf && state.profiles.length > 1 ? '' : 'none';
       dialog.showModal();
       pForm.elements.last.focus();
     }
 
     const numOrNull = v => (v === '' ? null : Number(v));
 
-    pForm.addEventListener('submit', ev => {
+    async function applyProfileChange(action, failureMessage) {
+      if (profileSubmit.disabled) return;
+      profileError.textContent = '';
+      profileSubmit.disabled = profileCancel.disabled = profileDelete.disabled = true;
+      try {
+        await action();
+        saveState();
+        dialog.close();
+        openMetric = null;
+        renderProfiles();
+        loadMeasurements();
+      } catch {
+        profileError.textContent = failureMessage;
+      } finally {
+        profileSubmit.disabled = profileCancel.disabled = profileDelete.disabled = false;
+      }
+    }
+
+    pForm.addEventListener('submit', async ev => {
       ev.preventDefault();
+      if (profileSubmit.disabled) return;
       const data = {
         last: pForm.elements.last.value.trim(),
         first: pForm.elements.first.value.trim(),
@@ -1976,34 +2009,50 @@
         height: numOrNull(pForm.elements.height.value),
         weight: numOrNull(pForm.elements.weight.value)
       };
-      if (dialogMode === 'edit') {
-        Object.assign(activeProfile(), data);
-      } else {
-        const profile = { id: 'p' + Date.now(), ...data };
-        state.profiles.push(profile);
-        state.activeId = profile.id;
+      if (!data.first || !data.last) {
+        profileError.textContent = 'Введите имя и фамилию.';
+        return;
       }
-      saveState();
-      dialog.close();
-      openMetric = null;
-      renderProfiles();
-      loadMeasurements();
+      const profile = dialogMode === 'edit' ? activeProfile() : null;
+      const options = {
+        method: profile?.patientId ? 'PUT' : 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          first_name: data.first, last_name: data.last, middle_name: data.middle || null,
+          age: data.age, height_cm: data.height, weight_kg: data.weight
+        })
+      };
+      await applyProfileChange(async () => {
+        if (profile?.patientId) {
+          await dashboardApi(`/patients/${profile.patientId}/profile`, options);
+          Object.assign(profile, data);
+          return;
+        }
+
+        const saved = profileFromPatient(await dashboardApi('/patients', options));
+        if (profile) state.profiles[state.profiles.indexOf(profile)] = saved;
+        else state.profiles.push(saved);
+        state.activeId = saved.id;
+      }, 'Не удалось сохранить профиль. Попробуйте ещё раз.');
     });
 
-    document.getElementById('pdCancel').onclick = () => dialog.close();
-    document.getElementById('pdDelete').onclick = () => {
-      const id = activeProfile().id;
-      if (patientIds.has(id) || state.profiles.length <= 1 || !confirm('Удалить этот профиль?')) return;
-      state.profiles = state.profiles.filter(p => p.id !== id);
-      if (state.entries) delete state.entries[id];
-      state.activeId = state.profiles[0].id;
-      openMetric = null;
-      saveState();
-      dialog.close();
-      renderProfiles();
-      loadMeasurements();
+    profileCancel.onclick = () => dialog.close();
+    profileDelete.onclick = async () => {
+      const profile = activeProfile();
+      if (profile.isSelf || state.profiles.length <= 1 || !confirm('Удалить профиль и все связанные записи?')) return;
+      await applyProfileChange(async () => {
+        if (profile.patientId) {
+          await dashboardApi(`/patients/${profile.patientId}`, { method: 'DELETE' });
+        }
+        state.profiles = state.profiles.filter(p => p.id !== profile.id);
+        if (state.entries) delete state.entries[profile.id];
+        state.activeId = state.profiles[0].id;
+      }, 'Не удалось удалить профиль. Попробуйте ещё раз.');
     };
-    dialog.addEventListener('click', ev => { if (ev.target === dialog) dialog.close(); });
+    dialog.addEventListener('cancel', ev => { if (profileSubmit.disabled) ev.preventDefault(); });
+    dialog.addEventListener('click', ev => {
+      if (ev.target === dialog && !profileSubmit.disabled) dialog.close();
+    });
 
     /* ---------- Новый показатель ---------- */
     const mDialog = document.getElementById('metricDialog');
@@ -2019,7 +2068,7 @@
 
     mForm.addEventListener('submit', async ev => {
       ev.preventDefault();
-      const patient = patientIds.get(activeProfile().id);
+      const patient = activeProfile().patientId;
       const label = mForm.elements.label.value.trim();
       const unit = mForm.elements.unit.value.trim();
       if (!label) { mError.textContent = 'Введите название'; return; }
@@ -2047,7 +2096,7 @@
     function deleteCustomMetric(key) {
       const metric = metrics[key];
       if (savingMeasurement || !metric?.custom || !confirm(`Удалить показатель «${metric.label}» и все его записи?`)) return;
-      const patient = patientIds.get(activeProfile().id);
+      const patient = activeProfile().patientId;
       changeMeasurements(`/patients/${patient}/measurement-types/${metric.id}`, 'DELETE', null, () => {
         if (openMetric === key) openMetric = null;
         if (Array.isArray(state.monthFilter)) state.monthFilter = state.monthFilter.filter(k => k !== key);
@@ -2082,7 +2131,6 @@
           return;
         }
         storeKey = `medspace-data-v2:${userId}`;
-        patientIds = new Map(patients.map(patient => [`patient-${patient.id}`, patient.id]));
         state = loadState(patients);
         renderProfiles();
         document.querySelector('.main-container').hidden = false;
