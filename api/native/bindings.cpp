@@ -246,11 +246,12 @@ namespace {
         result["completed_date"] = py::cast(entry.completedDate);
         result["result"] = py::cast(entry.result);
         result["attachment_file_name"] = py::cast(entry.attachmentFileName);
+        result["note"] = entry.note;
         return result;
     }
 
     py::list listAnalyses(const std::string& dbPath, std::int64_t userId,
-                          std::int64_t patientId, AnalysisStatus status) {
+                          std::int64_t patientId, std::optional<AnalysisStatus> status) {
         PatientService service(dbPath, userId, patientId);
         py::list result;
         for (const auto& entry : service.getAnalyses(status)) {
@@ -260,9 +261,21 @@ namespace {
     }
 
     py::dict planAnalysis(const std::string& dbPath, std::int64_t userId, std::int64_t patientId,
-                          const std::string& name, const std::string& dueDate) {
+                          const std::string& name, const std::string& dueDate, const std::string& note) {
         PatientService service(dbPath, userId, patientId);
-        return formatAnalysis(service.planAnalysis(name, dueDate));
+        return formatAnalysis(service.planAnalysis(name, dueDate, note));
+    }
+
+    py::dict updateAnalysis(const std::string& dbPath, std::int64_t userId, std::int64_t patientId,
+                            std::int64_t analysisId, const std::string& name, const std::optional<std::string>& dueDate,
+                            const std::string& note, const std::optional<std::string>& result) {
+        PatientService service(dbPath, userId, patientId);
+        return formatAnalysis(service.updateAnalysis(analysisId, name, dueDate, note, result));
+    }
+
+    void deleteAnalysis(const std::string& dbPath, std::int64_t userId, std::int64_t patientId, std::int64_t analysisId) {
+        PatientService service(dbPath, userId, patientId);
+        service.deleteAnalysis(analysisId);
     }
 
     py::dict completeAnalysis(const std::string& dbPath, std::int64_t userId, std::int64_t patientId,
@@ -278,6 +291,14 @@ namespace {
         PatientService service(dbPath, userId, patientId);
         return formatAnalysis(service.completeAnalysis(
             analysisId, completedDate, AnalysisAttachment{fileName, {data.begin(), data.end()}}));
+    }
+
+    py::dict replaceAnalysisPdf(const std::string& dbPath, std::int64_t userId, std::int64_t patientId,
+                                std::int64_t analysisId, const std::string& fileName, const py::bytes& content) {
+        const std::string_view data = content;
+        PatientService service(dbPath, userId, patientId);
+        return formatAnalysis(service.replaceAnalysisAttachment(
+            analysisId, AnalysisAttachment{fileName, {data.begin(), data.end()}}));
     }
 
     py::tuple getAnalysisAttachment(const std::string& dbPath, std::int64_t userId, std::int64_t patientId,
@@ -327,8 +348,12 @@ PYBIND11_MODULE(medspase_core, m) {
         .value("planned", AnalysisStatus::Planned)
         .value("completed", AnalysisStatus::Completed);
     m.def("list_analyses", &listAnalyses);
-    m.def("plan_analysis", &planAnalysis);
+    m.def("plan_analysis", &planAnalysis, py::arg("db_path"), py::arg("user_id"), py::arg("patient_id"),
+          py::arg("name"), py::arg("due_date"), py::arg("note") = "");
+    m.def("update_analysis", &updateAnalysis);
+    m.def("delete_analysis", &deleteAnalysis);
     m.def("complete_analysis", &completeAnalysis);
     m.def("attach_analysis_pdf", &attachAnalysisPdf);
+    m.def("replace_analysis_pdf", &replaceAnalysisPdf);
     m.def("get_analysis_attachment", &getAnalysisAttachment);
 }

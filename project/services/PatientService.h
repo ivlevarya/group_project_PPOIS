@@ -57,10 +57,15 @@ public:
                                       const std::string& notes);
     void deleteMedication(std::int64_t medicationId);
 
-    std::vector<AnalysisEntry> getAnalyses(AnalysisStatus status);
-    AnalysisEntry planAnalysis(const std::string& name, const std::string& dueDate);
+    std::vector<AnalysisEntry> getAnalyses(std::optional<AnalysisStatus> status);
+    AnalysisEntry planAnalysis(const std::string& name, const std::string& dueDate, const std::string& note = {});
+    AnalysisEntry updateAnalysis(std::int64_t analysisId, const std::string& name,
+                                 const std::optional<std::string>& dueDate, const std::string& note,
+                                 const std::optional<std::string>& result);
+    void deleteAnalysis(std::int64_t analysisId);
     AnalysisEntry completeAnalysis(std::int64_t analysisId, const std::string& completedDate,
                                   const std::optional<AnalysisAttachment>& attachment = std::nullopt);
+    AnalysisEntry replaceAnalysisAttachment(std::int64_t analysisId, const AnalysisAttachment& attachment);
     AnalysisAttachment getAnalysisAttachment(std::int64_t analysisId);
 
 private:

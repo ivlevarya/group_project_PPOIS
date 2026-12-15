@@ -36,6 +36,7 @@ struct AnalysisEntry {
     std::optional<std::string> completedDate;
     std::optional<std::string> result;
     std::optional<std::string> attachmentFileName;
+    std::string note;
 };
 
 struct AnalysisAttachment {

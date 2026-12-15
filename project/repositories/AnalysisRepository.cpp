@@ -30,6 +30,11 @@ namespace {
                                            SQLITE_TRANSIENT, SQLITE_UTF8));
     }
 
+    void bindOptionalText(sqlite3* db, sqlite3_stmt* statement, int index, const std::optional<std::string>& value) {
+        if (value) bindText(db, statement, index, *value);
+        else checkResult(db, sqlite3_bind_null(statement, index));
+    }
+
     std::string readText(sqlite3_stmt* statement, int column) {
         const auto* text = sqlite3_column_text(statement, column);
         if (!text) {
@@ -46,7 +51,7 @@ namespace {
     }
 
     constexpr const char* analysisEntryColumns =
-        "SELECT a.id, a.name, a.status, a.due_date, NULLIF(a.date, ''), NULLIF(a.result, ''), f.file_name "
+        "SELECT a.id, a.name, a.status, a.due_date, NULLIF(a.date, ''), NULLIF(a.result, ''), f.file_name, a.note "
         "FROM analyses a LEFT JOIN analysis_attachments f ON f.analysis_id = a.id ";
 
     AnalysisEntry readAnalysisEntry(sqlite3_stmt* statement) {
@@ -59,7 +64,8 @@ namespace {
             readOptionalText(statement, 3),
             readOptionalText(statement, 4),
             readOptionalText(statement, 5),
-            readOptionalText(statement, 6)
+            readOptionalText(statement, 6),
+            readText(statement, 7)
         };
     }
 
@@ -108,7 +114,7 @@ std::vector<Analysis> AnalysisRepository::getAnalysesByPatientId(std::int64_t pa
 }
 
 std::int64_t AnalysisRepository::planAnalysis(std::int64_t patientId, const std::string& name,
-                                              const std::string& dueDate) {
+                                              const std::string& dueDate, const std::string& note) {
     ValidationUtils::validateRequiredText(name, "Analysis name");
     if (!DateUtils::isValidDate(dueDate)) {
         throw std::invalid_argument("Invalid analysis due date");
@@ -116,24 +122,25 @@ std::int64_t AnalysisRepository::planAnalysis(std::int64_t patientId, const std:
 
     sqlite3* db = database.getConnection();
     auto insert = prepareStatement(db,
-        "INSERT INTO analyses (patient_id, name, date, result, status, due_date) "
-        "VALUES (?, ?, '', '', 'planned', ?);");
+        "INSERT INTO analyses (patient_id, name, date, result, status, due_date, note) "
+        "VALUES (?, ?, '', '', 'planned', ?, ?);");
     checkResult(db, sqlite3_bind_int64(insert.get(), 1, patientId));
     bindText(db, insert.get(), 2, name);
     bindText(db, insert.get(), 3, dueDate);
+    bindText(db, insert.get(), 4, note);
     checkResult(db, sqlite3_step(insert.get()), SQLITE_DONE);
     return sqlite3_last_insert_rowid(db);
 }
 
 std::vector<AnalysisEntry> AnalysisRepository::getAnalysisEntries(std::int64_t patientId,
-                                                                 AnalysisStatus status) {
+                                                                 std::optional<AnalysisStatus> status) {
     sqlite3* db = database.getConnection();
     const std::string sql = std::string(analysisEntryColumns) +
-        "WHERE a.patient_id = ? AND a.status = ? "
-        "ORDER BY CASE WHEN a.status = 'planned' THEN a.due_date END, a.date DESC, a.id DESC;";
+        "WHERE a.patient_id = ? " + (status ? "AND a.status = ? " : "") +
+        "ORDER BY a.status = 'completed', CASE WHEN a.status = 'planned' THEN a.due_date END, a.date DESC, a.id DESC;";
     auto select = prepareStatement(db, sql.c_str());
     checkResult(db, sqlite3_bind_int64(select.get(), 1, patientId));
-    bindText(db, select.get(), 2, status == AnalysisStatus::Planned ? "planned" : "completed");
+    if (status) bindText(db, select.get(), 2, *status == AnalysisStatus::Planned ? "planned" : "completed");
 
     std::vector<AnalysisEntry> entries;
     int result;
@@ -159,6 +166,37 @@ std::optional<AnalysisEntry> AnalysisRepository::getAnalysisEntry(std::int64_t p
     return readAnalysisEntry(select.get());
 }
 
+bool AnalysisRepository::updateAnalysis(std::int64_t patientId, std::int64_t analysisId, const std::string& name,
+                                        const std::optional<std::string>& dueDate, const std::string& note,
+                                        const std::optional<std::string>& result) {
+    ValidationUtils::validateRequiredText(name, "Analysis name");
+    if (dueDate && !DateUtils::isValidDate(*dueDate)) {
+        throw std::invalid_argument("Invalid analysis due date");
+    }
+
+    sqlite3* db = database.getConnection();
+    auto update = prepareStatement(db,
+        "UPDATE analyses SET name = ?, due_date = COALESCE(?, due_date), note = ?, result = COALESCE(?, result) "
+        "WHERE patient_id = ? AND id = ?;");
+    bindText(db, update.get(), 1, name);
+    bindOptionalText(db, update.get(), 2, dueDate);
+    bindText(db, update.get(), 3, note);
+    bindOptionalText(db, update.get(), 4, result);
+    checkResult(db, sqlite3_bind_int64(update.get(), 5, patientId));
+    checkResult(db, sqlite3_bind_int64(update.get(), 6, analysisId));
+    checkResult(db, sqlite3_step(update.get()), SQLITE_DONE);
+    return sqlite3_changes(db) != 0;
+}
+
+bool AnalysisRepository::deleteAnalysis(std::int64_t patientId, std::int64_t analysisId) {
+    sqlite3* db = database.getConnection();
+    auto remove = prepareStatement(db, "DELETE FROM analyses WHERE patient_id = ? AND id = ?;");
+    checkResult(db, sqlite3_bind_int64(remove.get(), 1, patientId));
+    checkResult(db, sqlite3_bind_int64(remove.get(), 2, analysisId));
+    checkResult(db, sqlite3_step(remove.get()), SQLITE_DONE);
+    return sqlite3_changes(db) != 0;
+}
+
 bool AnalysisRepository::completeAnalysis(std::int64_t patientId, std::int64_t analysisId,
                                           const std::string& completedDate) {
     if (!DateUtils::isValidDate(completedDate)) {
@@ -179,20 +217,12 @@ bool AnalysisRepository::completeAnalysis(std::int64_t patientId, std::int64_t a
 bool AnalysisRepository::completeAnalysisWithAttachment(
     std::int64_t patientId, std::int64_t analysisId, const std::string& completedDate,
     const AnalysisAttachment& attachment) {
-    validateAttachment(attachment);
-
     sqlite3* db = database.getConnection();
     checkResult(db, sqlite3_exec(db, "SAVEPOINT analysis_attachment;", nullptr, nullptr, nullptr));
     try {
         const bool completed = completeAnalysis(patientId, analysisId, completedDate);
-        if (completed) {
-            auto insert = prepareStatement(db,
-                "INSERT INTO analysis_attachments (analysis_id, file_name, content) VALUES (?, ?, ?);");
-            checkResult(db, sqlite3_bind_int64(insert.get(), 1, analysisId));
-            bindText(db, insert.get(), 2, attachment.fileName);
-            checkResult(db, sqlite3_bind_blob64(insert.get(), 3, attachment.content.data(),
-                                              attachment.content.size(), SQLITE_STATIC));
-            checkResult(db, sqlite3_step(insert.get()), SQLITE_DONE);
+        if (completed && !saveAnalysisAttachment(patientId, analysisId, attachment)) {
+            throw std::runtime_error("Analysis attachment was not saved");
         }
         checkResult(db, sqlite3_exec(db, "RELEASE analysis_attachment;", nullptr, nullptr, nullptr));
         return completed;
@@ -201,6 +231,22 @@ bool AnalysisRepository::completeAnalysisWithAttachment(
                      nullptr, nullptr, nullptr);
         throw;
     }
+}
+
+bool AnalysisRepository::saveAnalysisAttachment(std::int64_t patientId, std::int64_t analysisId,
+                                                 const AnalysisAttachment& attachment) {
+    validateAttachment(attachment);
+    sqlite3* db = database.getConnection();
+    auto insert = prepareStatement(db,
+        "INSERT INTO analysis_attachments (analysis_id, file_name, content) "
+        "SELECT id, ?, ? FROM analyses WHERE patient_id = ? AND id = ? AND status = 'completed' "
+        "ON CONFLICT(analysis_id) DO UPDATE SET file_name = excluded.file_name, content = excluded.content;");
+    bindText(db, insert.get(), 1, attachment.fileName);
+    checkResult(db, sqlite3_bind_blob64(insert.get(), 2, attachment.content.data(), attachment.content.size(), SQLITE_STATIC));
+    checkResult(db, sqlite3_bind_int64(insert.get(), 3, patientId));
+    checkResult(db, sqlite3_bind_int64(insert.get(), 4, analysisId));
+    checkResult(db, sqlite3_step(insert.get()), SQLITE_DONE);
+    return sqlite3_changes(db) != 0;
 }
 
 std::optional<AnalysisAttachment> AnalysisRepository::getAnalysisAttachment(
