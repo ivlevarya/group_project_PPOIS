@@ -199,3 +199,59 @@ AnalysisAttachment PatientService::getAnalysisAttachment(std::int64_t analysisId
         return std::move(*attachment);
     });
 }
+
+std::vector<SavedDoctor> PatientService::listDoctors(bool favoritesOnly) {
+    return withPatient<DoctorVisitRepository>(Mode::Read, [&](DoctorVisitRepository& repository) {
+        return repository.listDoctors(patientId, favoritesOnly);
+    });
+}
+
+std::int64_t PatientService::addDoctor(const DoctorCard& doctor) {
+    return withPatient<DoctorVisitRepository>(Mode::Write, [&](DoctorVisitRepository& repository) {
+        return repository.addDoctor(patientId, doctor);
+    });
+}
+
+void PatientService::updateDoctor(std::int64_t doctorId, const DoctorCard& doctor) {
+    withPatient<DoctorVisitRepository>(Mode::Write, [&](DoctorVisitRepository& repository) {
+        if (!repository.updateDoctor(patientId, doctorId, doctor)) {
+            throw PatientResourceNotFound("Doctor not found");
+        }
+    });
+}
+
+void PatientService::deleteDoctor(std::int64_t doctorId) {
+    withPatient<DoctorVisitRepository>(Mode::Write, [&](DoctorVisitRepository& repository) {
+        if (!repository.deleteDoctor(patientId, doctorId)) {
+            throw PatientResourceNotFound("Doctor not found");
+        }
+    });
+}
+
+std::vector<SavedVisit> PatientService::listVisits(const std::string& today) {
+    return withPatient<DoctorVisitRepository>(Mode::Read, [&](DoctorVisitRepository& repository) {
+        return repository.listVisits(patientId, today);
+    });
+}
+
+std::int64_t PatientService::planVisit(const VisitDetails& visit) {
+    return withPatient<DoctorVisitRepository>(Mode::Write, [&](DoctorVisitRepository& repository) {
+        return repository.planVisit(patientId, visit);
+    });
+}
+
+void PatientService::updateVisit(std::int64_t visitId, const VisitDetails& visit) {
+    withPatient<DoctorVisitRepository>(Mode::Write, [&](DoctorVisitRepository& repository) {
+        if (!repository.updateVisit(patientId, visitId, visit)) {
+            throw PatientResourceNotFound("Visit not found");
+        }
+    });
+}
+
+void PatientService::deleteVisit(std::int64_t visitId) {
+    withPatient<DoctorVisitRepository>(Mode::Write, [&](DoctorVisitRepository& repository) {
+        if (!repository.deleteVisit(patientId, visitId)) {
+            throw PatientResourceNotFound("Visit not found");
+        }
+    });
+}
