@@ -4,6 +4,7 @@
 #include "../repositories/AnalysisRepository.h"
 #include "../repositories/DailyMeasurementRepository.h"
 #include "../repositories/MedicationRepository.h"
+#include "../repositories/DoctorVisitRepository.h"
 
 #include <cstdint>
 #include <optional>
@@ -69,6 +70,16 @@ public:
     AnalysisEntry replaceAnalysisAttachment(std::int64_t analysisId, const AnalysisAttachment& attachment,
                                             const std::optional<std::string>& result = std::nullopt);
     AnalysisAttachment getAnalysisAttachment(std::int64_t analysisId);
+
+    std::vector<SavedDoctor> listDoctors(bool favoritesOnly);
+    std::int64_t addDoctor(const DoctorCard& doctor);
+    void updateDoctor(std::int64_t doctorId, const DoctorCard& doctor);
+    void deleteDoctor(std::int64_t doctorId);
+
+    std::vector<SavedVisit> listVisits(const std::string& today);
+    std::int64_t planVisit(const VisitDetails& visit);
+    void updateVisit(std::int64_t visitId, const VisitDetails& visit);
+    void deleteVisit(std::int64_t visitId);
 
 private:
     template <typename Repository, typename Action>

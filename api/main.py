@@ -3,7 +3,7 @@ from typing import Annotated, Literal
 from urllib.parse import quote
 
 from argon2 import PasswordHasher
-from fastapi import FastAPI, HTTPException, Depends, File, Form, Path as PathParam, Request, Response, UploadFile
+from fastapi import FastAPI, HTTPException, Depends, File, Form, Path as PathParam, Query, Request, Response, UploadFile
 from fastapi.responses import FileResponse, RedirectResponse
 from fastapi.security import HTTPBearer, HTTPAuthorizationCredentials
 from pydantic import BaseModel, EmailStr, Field, FiniteFloat, StringConstraints, model_validator
@@ -645,3 +645,93 @@ def open_analysis_pdf(
             "X-Content-Type-Options": "nosniff",
         },
     )
+
+
+DoctorId = Annotated[int, PathParam(gt=0, le=2**63 - 1)]
+VisitId = Annotated[int, PathParam(gt=0, le=2**63 - 1)]
+RequiredVisitText = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1)]
+VisitDate = date
+
+
+class DoctorRequest(BaseModel):
+    full_name: RequiredVisitText
+    specialty: str = ""
+    workplace: str = ""
+    contacts: str = ""
+    is_favorite: bool = False
+
+    def to_core(self):
+        return medspase_core.DoctorCard(
+            self.full_name, self.specialty, self.workplace, self.contacts, self.is_favorite
+        )
+
+
+class DoctorResponse(DoctorRequest):
+    id: int
+
+
+class VisitRequest(BaseModel):
+    title: RequiredVisitText
+    doctor_name: str = ""
+    date: VisitDate | None = None
+    note: str = ""
+
+    def to_core(self):
+        return medspase_core.VisitDetails(
+            self.title, self.doctor_name, self.date.isoformat() if self.date else None, self.note
+        )
+
+
+class VisitResponse(VisitRequest):
+    id: int
+    status: Literal["planned", "completed"]
+
+
+class CreatedRecord(BaseModel):
+    id: int
+
+
+@app.get("/patients/{patient_id}/doctors", response_model=list[DoctorResponse], tags=["Doctors"])
+def list_doctors(patient_id: PatientId, user_id: AuthenticatedUserId, response: Response,
+                 favorites_only: bool = False):
+    response.headers["Cache-Control"] = "no-store"
+    return call_patient_core(medspase_core.list_doctors, user_id, patient_id, favorites_only)
+
+
+@app.post("/patients/{patient_id}/doctors", response_model=CreatedRecord, status_code=201, tags=["Doctors"])
+def add_doctor(patient_id: PatientId, request: DoctorRequest, user_id: AuthenticatedUserId):
+    return {"id": call_patient_core(medspase_core.add_doctor, user_id, patient_id, request.to_core())}
+
+
+@app.put("/patients/{patient_id}/doctors/{doctor_id}", status_code=204, response_class=Response, tags=["Doctors"])
+def update_doctor(patient_id: PatientId, doctor_id: DoctorId, request: DoctorRequest, user_id: AuthenticatedUserId):
+    call_patient_core(medspase_core.update_doctor, user_id, patient_id, doctor_id, request.to_core())
+
+
+@app.delete("/patients/{patient_id}/doctors/{doctor_id}", status_code=204, response_class=Response, tags=["Doctors"])
+def delete_doctor(patient_id: PatientId, doctor_id: DoctorId, user_id: AuthenticatedUserId):
+    call_patient_core(medspase_core.delete_doctor, user_id, patient_id, doctor_id)
+
+
+@app.get("/patients/{patient_id}/visits", response_model=list[VisitResponse], tags=["Visits"])
+def list_visits(patient_id: PatientId, user_id: AuthenticatedUserId, response: Response,
+                on_date: Annotated[date | None, Query(description="Current calendar date in the user's time zone")] = None):
+    response.headers["Cache-Control"] = "no-store"
+    return call_patient_core(
+        medspase_core.list_visits, user_id, patient_id, (on_date or date.today()).isoformat()
+    )
+
+
+@app.post("/patients/{patient_id}/visits", response_model=CreatedRecord, status_code=201, tags=["Visits"])
+def plan_visit(patient_id: PatientId, request: VisitRequest, user_id: AuthenticatedUserId):
+    return {"id": call_patient_core(medspase_core.plan_visit, user_id, patient_id, request.to_core())}
+
+
+@app.put("/patients/{patient_id}/visits/{visit_id}", status_code=204, response_class=Response, tags=["Visits"])
+def update_visit(patient_id: PatientId, visit_id: VisitId, request: VisitRequest, user_id: AuthenticatedUserId):
+    call_patient_core(medspase_core.update_visit, user_id, patient_id, visit_id, request.to_core())
+
+
+@app.delete("/patients/{patient_id}/visits/{visit_id}", status_code=204, response_class=Response, tags=["Visits"])
+def delete_visit(patient_id: PatientId, visit_id: VisitId, user_id: AuthenticatedUserId):
+    call_patient_core(medspase_core.delete_visit, user_id, patient_id, visit_id)

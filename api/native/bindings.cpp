@@ -12,6 +12,7 @@
 #include <optional>
 #include <string>
 #include <string_view>
+#include <utility>
 #include <vector>
 
 namespace py = pybind11;
@@ -362,4 +363,64 @@ PYBIND11_MODULE(medspase_core, m) {
     m.def("replace_analysis_pdf", &replaceAnalysisPdf, py::arg("db_path"), py::arg("user_id"), py::arg("patient_id"),
           py::arg("analysis_id"), py::arg("file_name"), py::arg("content"), py::arg("result") = py::none());
     m.def("get_analysis_attachment", &getAnalysisAttachment);
+    py::class_<DoctorCard>(m, "DoctorCard")
+        .def(py::init([](std::string name, std::string specialty, std::string workplace,
+                        std::string contacts, bool favorite) {
+            return DoctorCard{std::move(name), std::move(specialty), std::move(workplace), std::move(contacts), favorite};
+        }));
+    py::class_<VisitDetails>(m, "VisitDetails")
+        .def(py::init([](std::string title, std::string doctorName, std::optional<std::string> date, std::string note) {
+            return VisitDetails{std::move(title), std::move(doctorName), std::move(date), std::move(note)};
+        }));
+
+    m.def("list_doctors", [](const std::string& path, std::int64_t user, std::int64_t patient, bool favoritesOnly) {
+        py::list result;
+        for (const auto& doctor : PatientService(path, user, patient).listDoctors(favoritesOnly)) {
+            py::dict row;
+            row["id"] = doctor.id;
+            row["full_name"] = doctor.card.fullName;
+            row["specialty"] = doctor.card.specialty;
+            row["workplace"] = doctor.card.workplace;
+            row["contacts"] = doctor.card.contacts;
+            row["is_favorite"] = doctor.card.favorite;
+            result.append(row);
+        }
+        return result;
+    });
+    m.def("add_doctor", [](const std::string& path, std::int64_t user, std::int64_t patient, const DoctorCard& doctor) {
+        return PatientService(path, user, patient).addDoctor(doctor);
+    });
+    m.def("update_doctor", [](const std::string& path, std::int64_t user, std::int64_t patient,
+                              std::int64_t id, const DoctorCard& doctor) {
+        PatientService(path, user, patient).updateDoctor(id, doctor);
+    });
+    m.def("delete_doctor", [](const std::string& path, std::int64_t user, std::int64_t patient, std::int64_t id) {
+        PatientService(path, user, patient).deleteDoctor(id);
+    });
+
+    m.def("list_visits", [](const std::string& path, std::int64_t user, std::int64_t patient, const std::string& today) {
+        py::list result;
+        for (const auto& visit : PatientService(path, user, patient).listVisits(today)) {
+            py::dict row;
+            row["id"] = visit.id;
+            row["title"] = visit.details.title;
+            row["doctor_name"] = visit.details.doctorName;
+            row["date"] = py::cast(visit.details.date);
+            row["note"] = visit.details.note;
+            row["status"] = visit.completed ? "completed" : "planned";
+            result.append(row);
+        }
+        return result;
+    });
+    m.def("plan_visit", [](const std::string& path, std::int64_t user, std::int64_t patient, const VisitDetails& visit) {
+        return PatientService(path, user, patient).planVisit(visit);
+    });
+    m.def("update_visit", [](const std::string& path, std::int64_t user, std::int64_t patient,
+                             std::int64_t id, const VisitDetails& visit) {
+        PatientService(path, user, patient).updateVisit(id, visit);
+    });
+    m.def("delete_visit", [](const std::string& path, std::int64_t user, std::int64_t patient, std::int64_t id) {
+        PatientService(path, user, patient).deleteVisit(id);
+    });
+
 }
