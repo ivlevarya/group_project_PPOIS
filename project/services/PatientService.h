@@ -27,8 +27,10 @@ public:
 
     std::vector<MeasurementType> getMeasurementTypes();
     MeasurementType createMeasurementType(const std::string& name, const std::string& unit);
+    void deleteCustomMeasurementType(std::int64_t typeId);
     void saveDailyMeasurement(std::int64_t typeId, const std::string& date, double value,
                               std::optional<double> secondaryValue);
+    void deleteDailyMeasurement(std::int64_t typeId, const std::string& date);
     std::vector<DailyMeasurement> getMeasurementHistory(
         std::int64_t typeId, const std::string& fromDate, const std::string& toDate);
 

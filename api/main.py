@@ -4,7 +4,7 @@ from urllib.parse import quote
 
 from argon2 import PasswordHasher
 from fastapi import FastAPI, HTTPException, Depends, File, Form, Path as PathParam, Request, Response, UploadFile
-from fastapi.responses import FileResponse
+from fastapi.responses import FileResponse, RedirectResponse
 from fastapi.security import HTTPBearer, HTTPAuthorizationCredentials
 from pydantic import BaseModel, EmailStr, Field, FiniteFloat, StringConstraints, model_validator
 import os
@@ -18,6 +18,7 @@ from api import medspase_core
 
 app = FastAPI(title="MedSpase", version="0.1.0")
 START_PAGE = Path(__file__).resolve().parents[1] / "frotended" / "start.html"
+DASHBOARD_PAGE = START_PAGE.with_name("main page.html")
 
 
 @app.get("/", include_in_schema=False)
@@ -214,6 +215,18 @@ def get_authenticated_user_id(
     return user_id
 
 
+@app.get("/app", include_in_schema=False)
+def dashboard(request: Request):
+    headers = {"Cache-Control": "no-store"}
+    try:
+        get_authenticated_user_id(request, credentials=None)
+    except HTTPException as exc:
+        if exc.status_code != 401:
+            raise
+        return RedirectResponse("/#login", status_code=303, headers=headers)
+    return FileResponse(DASHBOARD_PAGE, headers=headers)
+
+
 @app.get("/auth/me")
 def get_me(user_id: int = Depends(get_authenticated_user_id)):
     return {
@@ -268,6 +281,17 @@ def list_patients(user_id: AuthenticatedUserId):
     return medspase_core.list_patients(DB_PATH, user_id)
 
 
+class BrowserSession(BaseModel):
+    user_id: str
+    patients: list[PatientSummary]
+
+
+@app.get("/auth/session", response_model=BrowserSession, tags=["Auth"])
+def read_browser_session(user_id: AuthenticatedUserId, response: Response):
+    response.headers["Cache-Control"] = "no-store"
+    return {"user_id": str(user_id), "patients": list_patients(user_id)}
+
+
 @app.get("/patients/{patient_id}/measurement-types", response_model=list[MeasurementTypeResponse])
 def list_measurement_types(patient_id: PatientId, user_id: AuthenticatedUserId):
     return call_patient_core(medspase_core.list_measurement_types, user_id, patient_id)
@@ -283,6 +307,14 @@ def create_measurement_type(
     )
 
 
+@app.delete("/patients/{patient_id}/measurement-types/{measurement_type_id}",
+            status_code=204, response_class=Response)
+def delete_custom_measurement_type(
+    patient_id: PatientId, measurement_type_id: MeasurementTypeId, user_id: AuthenticatedUserId
+):
+    call_patient_core(medspase_core.delete_custom_measurement_type, user_id, patient_id, measurement_type_id)
+
+
 @app.put("/patients/{patient_id}/measurements/{measurement_type_id}/{measurement_date}",
          response_model=MeasurementResponse)
 def save_measurement(
@@ -294,6 +326,18 @@ def save_measurement(
         measurement_date.isoformat(), request.value, request.secondary_value
     )
     return MeasurementResponse(date=measurement_date, **request.model_dump())
+
+
+@app.delete("/patients/{patient_id}/measurements/{measurement_type_id}/{measurement_date}",
+            status_code=204, response_class=Response)
+def delete_daily_measurement(
+    patient_id: PatientId, measurement_type_id: MeasurementTypeId, measurement_date: date,
+    user_id: AuthenticatedUserId
+):
+    call_patient_core(
+        medspase_core.delete_daily_measurement, user_id, patient_id, measurement_type_id,
+        measurement_date.isoformat()
+    )
 
 
 @app.get("/patients/{patient_id}/measurements/{measurement_type_id}",

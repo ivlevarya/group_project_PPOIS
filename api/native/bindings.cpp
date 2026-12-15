@@ -105,11 +105,23 @@ namespace {
         return formatMeasurementType(service.createMeasurementType(name, unit));
     }
 
+    void deleteCustomMeasurementType(const std::string& dbPath, std::int64_t userId,
+                                     std::int64_t patientId, std::int64_t typeId) {
+        PatientService service(dbPath, userId, patientId);
+        service.deleteCustomMeasurementType(typeId);
+    }
+
     void saveDailyMeasurement(const std::string& dbPath, std::int64_t userId, std::int64_t patientId,
                               std::int64_t typeId, const std::string& date, double value,
                               std::optional<double> secondaryValue) {
         PatientService service(dbPath, userId, patientId);
         service.saveDailyMeasurement(typeId, date, value, secondaryValue);
+    }
+
+    void deleteDailyMeasurement(const std::string& dbPath, std::int64_t userId,
+                                std::int64_t patientId, std::int64_t typeId, const std::string& date) {
+        PatientService service(dbPath, userId, patientId);
+        service.deleteDailyMeasurement(typeId, date);
     }
 
     py::list getMeasurementHistory(const std::string& dbPath, std::int64_t userId,
@@ -248,7 +260,9 @@ PYBIND11_MODULE(medspase_core, m) {
     m.def("list_patients", &listPatients);
     m.def("list_measurement_types", &listMeasurementTypes);
     m.def("create_measurement_type", &createMeasurementType);
+    m.def("delete_custom_measurement_type", &deleteCustomMeasurementType);
     m.def("save_daily_measurement", &saveDailyMeasurement);
+    m.def("delete_daily_measurement", &deleteDailyMeasurement);
     m.def("get_measurement_history", &getMeasurementHistory);
 
     py::enum_<MealRelation>(m, "MealRelation")

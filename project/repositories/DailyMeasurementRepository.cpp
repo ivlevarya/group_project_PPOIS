@@ -71,6 +71,17 @@ std::vector<MeasurementType> DailyMeasurementRepository::getMeasurementTypes(std
     return types;
 }
 
+bool DailyMeasurementRepository::deleteCustomMeasurementType(
+    std::int64_t patientId, std::int64_t measurementTypeId) {
+    sqlite3* connection = database.getConnection();
+    auto statement = prepareStatement(connection,
+        "DELETE FROM measurement_types WHERE patient_id = ? AND id = ?;");
+    checkResult(connection, sqlite3_bind_int64(statement.get(), 1, patientId));
+    checkResult(connection, sqlite3_bind_int64(statement.get(), 2, measurementTypeId));
+    checkResult(connection, sqlite3_step(statement.get()), SQLITE_DONE);
+    return sqlite3_changes(connection) != 0;
+}
+
 void DailyMeasurementRepository::saveMeasurement(std::int64_t patientId,
                                                   const DailyMeasurement& measurement) {
     sqlite3* connection = database.getConnection();
@@ -91,6 +102,21 @@ void DailyMeasurementRepository::saveMeasurement(std::int64_t patientId,
         ? sqlite3_bind_double(statement.get(), 5, *secondaryValue)
         : sqlite3_bind_null(statement.get(), 5);
     checkResult(connection, bindResult);
+    checkResult(connection, sqlite3_step(statement.get()), SQLITE_DONE);
+}
+
+void DailyMeasurementRepository::deleteMeasurement(std::int64_t patientId,
+    std::int64_t measurementTypeId, const std::string& date) {
+    if (!DateUtils::isValidDate(date)) {
+        throw std::invalid_argument("Invalid measurement date");
+    }
+
+    sqlite3* connection = database.getConnection();
+    auto statement = prepareStatement(connection,
+        "DELETE FROM daily_measurements WHERE patient_id = ? AND measurement_type_id = ? AND date = ?;");
+    checkResult(connection, sqlite3_bind_int64(statement.get(), 1, patientId));
+    checkResult(connection, sqlite3_bind_int64(statement.get(), 2, measurementTypeId));
+    checkResult(connection, sqlite3_bind_text(statement.get(), 3, date.c_str(), -1, SQLITE_TRANSIENT));
     checkResult(connection, sqlite3_step(statement.get()), SQLITE_DONE);
 }
 

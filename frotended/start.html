@@ -300,7 +300,6 @@
     .form-message { margin-top: 12px; font-size: 13px; text-align: center; }
     .form-message:empty { display: none; }
     .form-message[data-error="true"] { color: #D92D20; }
-    .account-card { grid-template-columns: 1fr; width: min(540px, 100%); min-height: 280px; }
     .field.invalid .inp { border-color: #F04438; }
 
     .agree {
@@ -603,29 +602,18 @@
         </div>
       </div>
     </section>
-
-
-    <section class="screen" id="screen-account" data-screen="account" hidden>
-      <div class="card account-card">
-        <div class="card-form">
-          <h1 class="auth-title">Мой аккаунт</h1>
-          <p id="accountStatus" class="auth-sub" role="status">Загрузка профиля…</p>
-          <form id="logoutForm" method="post" hidden>
-            <p class="form-message" role="status"></p>
-            <button type="submit" class="submit">Выйти</button>
-          </form>
-        </div>
-      </div>
-    </section>
-
   </main>
 
   <script>
     /* ---------- Экраны (кнопка «Назад» в браузере работает) ---------- */
-    const screens = ['home', 'register', 'login', 'account'];
+    const screens = ['home', 'register', 'login'];
 
     function showScreen() {
       const name = location.hash.replace('#', '');
+      if (name === 'account') {
+        location.replace('/app');
+        return;
+      }
       const target = screens.includes(name) ? name : 'home';
       document.querySelectorAll('.screen').forEach(sec => {
         const on = sec.dataset.screen === target;
@@ -635,9 +623,7 @@
       window.scrollTo(0, 0);
       document.title = target === 'register' ? 'Регистрация — MedSpace'
                      : target === 'login' ? 'Вход — MedSpace'
-                     : target === 'account' ? 'Мой аккаунт — MedSpace'
                      : 'MedSpace — Порядок в здоровье — порядок в жизни!';
-      if (target === 'account') loadAccount();
     }
 
     /* ---------- Переливание логотипа ---------- */
@@ -688,8 +674,6 @@
 
     const regForm = document.getElementById('registerForm');
     const logForm = document.getElementById('loginForm');
-    const logoutForm = document.getElementById('logoutForm');
-    const accountStatus = document.getElementById('accountStatus');
 
     function setFormMessage(form, message = '', error = false) {
       const status = form.querySelector('.form-message');
@@ -698,7 +682,7 @@
     }
 
     async function apiRequest(path, body) {
-      const response = await fetch(path, body === undefined ? {} : {
+      const response = await fetch(path, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(body)
@@ -737,28 +721,7 @@
       await apiRequest('/auth/session', credentials);
       logForm.reset();
       setFormMessage(logForm);
-      location.hash = 'account';
-    }
-
-    async function loadAccount() {
-      logoutForm.hidden = true;
-      accountStatus.textContent = 'Загрузка профиля…';
-      try {
-        const patients = await apiRequest('/patients');
-        if (location.hash !== '#account') return;
-        const patient = patients.find(item => item.is_self);
-        accountStatus.textContent = patient ? `Вы вошли как ${patient.name}.` : 'Вы вошли в аккаунт.';
-        logoutForm.hidden = false;
-      } catch (error) {
-        if (location.hash !== '#account') return;
-        if (error.status === 401) {
-          setFormMessage(logForm, 'Войдите, чтобы открыть аккаунт.');
-          location.hash = 'login';
-        } else {
-          accountStatus.textContent = 'Не удалось загрузить профиль. Обновите страницу.';
-          logoutForm.hidden = false;
-        }
-      }
+      location.assign('/app');
     }
 
     bindLive(regForm, ['first', 'last', 'email', 'password', 'confirm']);
@@ -829,17 +792,6 @@
         return;
       }
       submit(logForm, () => signIn({ email, password: f.password.value }));
-    });
-
-    logoutForm.addEventListener('submit', ev => {
-      ev.preventDefault();
-      submit(logoutForm, async () => {
-        await apiRequest('/auth/logout', {});
-        accountStatus.textContent = '';
-        logoutForm.hidden = true;
-        setFormMessage(logForm);
-        location.hash = 'login';
-      });
     });
 
     window.addEventListener('hashchange', showScreen);

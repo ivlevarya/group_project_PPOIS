@@ -78,6 +78,14 @@ MeasurementType PatientService::createMeasurementType(const std::string& name, c
     });
 }
 
+void PatientService::deleteCustomMeasurementType(std::int64_t typeId) {
+    withPatient<DailyMeasurementRepository>(Mode::Write, [&](DailyMeasurementRepository& repository) {
+        if (!repository.deleteCustomMeasurementType(patientId, typeId)) {
+            throw PatientResourceNotFound("Custom measurement type not found");
+        }
+    });
+}
+
 void PatientService::saveDailyMeasurement(std::int64_t typeId, const std::string& date, double value,
                                           std::optional<double> secondaryValue) {
     withPatient<DailyMeasurementRepository>(Mode::Write, [&](DailyMeasurementRepository& repository) {
@@ -91,6 +99,13 @@ void PatientService::saveDailyMeasurement(std::int64_t typeId, const std::string
             throw std::invalid_argument("Built-in measurement values must be nonnegative");
         }
         repository.saveMeasurement(patientId, DailyMeasurement(typeId, date, value, secondaryValue));
+    });
+}
+
+void PatientService::deleteDailyMeasurement(std::int64_t typeId, const std::string& date) {
+    withPatient<DailyMeasurementRepository>(Mode::Write, [&](DailyMeasurementRepository& repository) {
+        requireMeasurementType(repository, patientId, typeId);
+        repository.deleteMeasurement(patientId, typeId, date);
     });
 }
 

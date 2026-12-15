@@ -166,6 +166,11 @@
     .nav-btn.active { background: var(--accent-periwinkle); }
     .settings-btn { background: var(--accent-periwinkle); }
 
+    .logout-btn { margin-top: 8px; }
+    .dashboard-status { position: relative; z-index: 1; padding: 12px; }
+    .dashboard-status:empty { display: none; }
+    .main-container[hidden], .profile-panel[hidden] { display: none; }
+
     .sidebar:hover .nav-btn,
     .sidebar:focus-within .nav-btn { background: transparent; }
     .sidebar:hover .nav-btn.active,
@@ -420,15 +425,6 @@
     .ev-title { font-size: 13px; font-weight: 600; }
     .ev-value { font-size: 14px; font-weight: 500; line-height: 1.3; }
 
-    .ev-time {
-      display: flex;
-      align-items: center;
-      gap: 5px;
-      margin-top: 6px;
-      font-size: 11.5px;
-      color: rgba(27, 37, 65, 0.7);
-    }
-
     .day-empty {
       padding: 16px 0;
       text-align: center;
@@ -640,6 +636,9 @@
       margin-bottom: 10px;
     }
 
+    .metric-status { font-size: 13px; }
+    .metric-status:empty { display: none; }
+
     .metric-list {
       display: flex;
       flex-direction: column;
@@ -731,8 +730,7 @@
     }
 
     .mf-input:focus { outline: 2px solid var(--accent-periwinkle); border-color: transparent; }
-    .mf-time { flex: 0 0 124px; padding: 0 8px; }
-    .mf-unit, .mf-caption { font-size: 12px; color: var(--text-muted); white-space: nowrap; }
+    .mf-unit { font-size: 12px; color: var(--text-muted); white-space: nowrap; }
     .mf-error { font-size: 12px; color: #B42318; }
     .mf-error:empty { display: none; }
     .mf-actions { display: flex; flex-wrap: nowrap; align-items: center; gap: 2px; }
@@ -1269,17 +1267,26 @@
         </div>
         <span class="settings-arrow">&#8250;</span>
       </button>
+      <button type="button" class="nav-btn logout-btn" id="logoutButton" aria-label="Выйти" title="Выйти">
+        <span class="nav-icon-wrap" aria-hidden="true">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <path d="M10 17l5-5-5-5m5 5H3m12-8h4a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-4"/>
+          </svg>
+        </span>
+        <span class="nav-label">Выйти</span>
+      </button>
     </div>
   </aside>
 
   <!-- Панель профилей (справа, раскрывается при наведении) -->
-  <aside class="profile-panel" aria-label="Профили семьи">
+  <aside class="profile-panel" aria-label="Профили семьи" hidden>
     <div class="pp-mini" id="ppMini"></div>
     <div class="pp-full" id="ppFull"></div>
   </aside>
 
   <!-- Основной контент -->
-  <div class="main-container">
+  <p id="dashboardStatus" class="dashboard-status" role="status">Загрузка профилей…</p>
+  <div class="main-container" hidden>
     <h1 class="hero-title">Время позаботиться о себе.</h1>
 
     <div class="dashboard-grid">
@@ -1292,7 +1299,7 @@
               <button type="button" role="tab" id="tabDay" onclick="setMode('day')">По дням</button>
               <button type="button" role="tab" id="tabMonth" onclick="setMode('month')">Весь месяц</button>
             </div>
-            <button type="button" class="add-metric-btn" onclick="openMetricDialog()" aria-label="Добавить новый показатель">
+            <button type="button" class="add-metric-btn" id="addMetricButton" onclick="openMetricDialog()" aria-label="Добавить новый показатель" disabled>
               <span class="plus">+</span><span class="add-metric-text">Новый показатель</span>
             </button>
           </div>
@@ -1367,6 +1374,7 @@
         <!-- Добавить показатель / Показывать -->
         <div class="widget metric-widget">
           <div class="metric-title" id="metricTitle">Добавить показатель</div>
+          <p class="metric-status" id="metricStatus" role="status"></p>
           <div class="metric-list" id="metricList"></div>
         </div>
       </div>
@@ -1378,8 +1386,8 @@
     <form id="metricForm">
       <h2>Новый показатель</h2>
       <div class="pd-grid">
-        <label class="pd-field wide">Название<input class="mf-input" name="label" required maxlength="30" autocomplete="off" placeholder="Например, Водный баланс"></label>
-        <label class="pd-field wide">Единица измерения (необязательно)<input class="mf-input" name="unit" maxlength="12" autocomplete="off" placeholder="Например, мл"></label>
+        <label class="pd-field wide">Название<input class="mf-input" name="label" required maxlength="30" autocomplete="off" placeholder="Например, Шаги"></label>
+        <label class="pd-field wide">Единица измерения<input class="mf-input" name="unit" required maxlength="12" autocomplete="off" placeholder="Например, шагов"></label>
       </div>
       <div class="mf-error" id="metricDialogError" role="alert" style="margin-top:12px"></div>
       <div class="pd-actions">
@@ -1414,94 +1422,104 @@
     const WEEKDAYS_SHORT = ['Пн','Вт','Ср','Чт','Пт','Сб','Вс'];
 
     /* ---------- Показатели ---------- */
-    const METRICS = {
-      pulse:    { label: 'Пульс', short: 'Пульс', color: '#8EA8FF', bg: '#DDE6FF', unit: 'уд/мин', placeholder: '68', min: 20, max: 250, integer: true },
-      pressure: { label: 'Давление', short: 'Давление', color: '#5B7BE0', bg: '#C9DBF7', unit: 'мм рт. ст.', placeholder: '120/80' },
-      sugar:    { label: 'Уровень сахара в крови', short: 'Сахар', color: '#8B77D0', bg: '#E4DDF8', unit: 'ммоль/л', placeholder: '5.1', min: 0.5, max: 40 },
-      sleep:    { label: 'Сон', short: 'Сон', color: '#5A4BA8', bg: '#D4CFF1', unit: 'ч', placeholder: '7.5', min: 0, max: 24 }
+    const BUILTIN_METRICS = {
+      water: { label: 'Водный баланс', short: 'Вода', color: '#5898CC', unit: 'л', placeholder: '1,5', min: 0 },
+      blood_glucose: { label: 'Уровень сахара в крови', short: 'Сахар', color: '#8B77D0', unit: 'ммоль/л', placeholder: '5,1', min: 0.5, max: 40 },
+      blood_pressure: { label: 'Давление', short: 'Давление', color: '#5B7BE0', unit: 'мм рт. ст.', placeholder: '120/80' },
+      pulse: { label: 'Пульс', short: 'Пульс', color: '#8EA8FF', unit: 'уд/мин', placeholder: '68', min: 20, max: 250, integer: true },
+      weight: { label: 'Вес', short: 'Вес', color: '#6E91BD', unit: 'кг', placeholder: '65', min: 0 },
+      sleep: { label: 'Сон', short: 'Сон', color: '#5A4BA8', unit: 'ч', placeholder: '7,5', min: 0, max: 24 }
     };
+    const CUSTOM_COLORS = ['#7C9BFF', '#9A86E0', '#6A8FD8', '#B09AE8', '#4F6FC4', '#8E7CC3'];
+    let metrics = {};
+    let entriesByDate = {};
+    let measurementRequest;
+    let measurementsReady = false;
+    let savingMeasurement = false;
+    const metricStatus = document.getElementById('metricStatus');
+    const addMetricButton = document.getElementById('addMetricButton');
+
+    function metricFromType(type) {
+      const presentation = BUILTIN_METRICS[type.builtin_code];
+      const color = presentation?.color || CUSTOM_COLORS[type.id % CUSTOM_COLORS.length];
+      return {
+        id: type.id, custom: type.builtin_code === null, requiresSecondary: type.requires_secondary,
+        label: type.name, short: type.name, unit: type.unit, placeholder: '0', ...presentation,
+        color, bg: `color-mix(in srgb, ${color} 28%, white)`
+      };
+    }
 
     function parseMetric(key, raw) {
-      const text = String(raw).trim().replace(',', '.');
+      const text = String(raw).trim().replaceAll(',', '.');
       if (!text) return { error: 'Введите значение' };
-      const m = METRICS[key];
+      const metric = metrics[key];
 
-      if (key === 'pressure') {
+      if (metric.requiresSecondary) {
         const match = text.match(/^(\d{2,3})\s*[\/\\-]\s*(\d{2,3})$/);
         if (!match) return { error: 'Формат: 120/80' };
-        const sys = +match[1], dia = +match[2];
-        if (sys < 60 || sys > 260 || dia < 30 || dia > 160 || sys <= dia) return { error: 'Проверьте значения давления' };
-        return { value: `${sys}/${dia}` };
+        const value = Number(match[1]);
+        const secondaryValue = Number(match[2]);
+        if (value < 60 || value > 260 || secondaryValue < 30 || secondaryValue > 160 || value <= secondaryValue) {
+          return { error: 'Проверьте значения давления' };
+        }
+        return { value, secondary_value: secondaryValue };
       }
 
       const num = Number(text);
-      if (!isFinite(num)) return { error: 'Введите число' };
-      if (num < m.min || num > m.max) return { error: `Допустимо от ${m.min} до ${m.max}` };
-      if (m.integer && !Number.isInteger(num)) return { error: 'Нужно целое число' };
+      if (!Number.isFinite(num)) return { error: 'Введите число' };
+      if (metric.min !== undefined && num < metric.min) return { error: `Минимум: ${metric.min}` };
+      if (metric.max !== undefined && num > metric.max) return { error: `Максимум: ${metric.max}` };
+      if (metric.integer && !Number.isInteger(num)) return { error: 'Нужно целое число' };
       return { value: num };
     }
 
     function formatMetric(key, value) {
-      if (key === 'pulse') return `${value} уд/мин`;
-      if (key === 'pressure') return `${String(value).replace('/', ' / ')} мм рт. ст.`;
-      if (key === 'sugar') return `${value} ммоль/л`;
       if (key === 'sleep') {
-        const h = Math.floor(value);
-        const min = Math.round((value - h) * 60);
+        const minutes = Math.round(value * 60);
+        const h = Math.floor(minutes / 60), min = minutes % 60;
         return min ? `${h} ч ${min} мин` : `${h} ч`;
       }
-      return `${value} ${METRICS[key]?.unit || ''}`.trim();
-    }
-
-    /* ---------- Свои показатели ---------- */
-    const CUSTOM_COLORS = ['#7C9BFF', '#9A86E0', '#6A8FD8', '#B09AE8', '#4F6FC4', '#8E7CC3'];
-
-    function registerCustom(c) {
-      METRICS[c.id] = {
-        label: c.label, short: c.label, unit: c.unit || '', color: c.color,
-        bg: `color-mix(in srgb, ${c.color} 28%, white)`,
-        placeholder: '0', min: 0, max: 1000000, custom: true
-      };
+      return `${value} ${metrics[key].unit}`;
     }
 
     /* ---------- Данные (хранятся в браузере) ---------- */
-    const STORE_KEY = 'medspace-data-v1';
-    const DEFAULT_STATE = {
-      activeId: 'p1',
-      profiles: [
-        { id: 'p1', last: 'Егорченкова', first: 'Анастасия', middle: 'Дмитриевна', age: 43, height: 168, weight: 61 },
-        { id: 'p2', last: 'Егорченков', first: 'Сергей', middle: '', age: null, height: null, weight: null },
-        { id: 'p3', last: 'Егорченкова', first: 'Кира', middle: '', age: null, height: null, weight: null },
-        { id: 'p4', last: 'Егорченков', first: 'Мирослав', middle: '', age: null, height: null, weight: null }
-      ],
-      entries: {},
-      monthFilter: null // null = показывать «Всё», иначе массив ключей показателей
-    };
+    let storeKey;
+    let state;
+    let patientIds;
 
-    function loadState() {
+    function loadState(patients) {
+      const profiles = patients.map(patient => {
+        const [first = '', ...last] = patient.name.trim().split(/\s+/);
+        return { id: `patient-${patient.id}`, first, last: last.join(' '), middle: '',
+                 age: null, height: null, weight: null };
+      });
       try {
-        const saved = JSON.parse(localStorage.getItem(STORE_KEY));
-        if (saved && Array.isArray(saved.profiles) && saved.profiles.length) return saved;
+        const saved = JSON.parse(localStorage.getItem(storeKey));
+        if (saved && Array.isArray(saved.profiles) && saved.profiles.length) {
+          const profilesById = new Map(saved.profiles.map(profile => [profile.id, profile]));
+          const localProfiles = saved.profiles.filter(profile => !profile.id.startsWith('patient-'));
+          saved.profiles = profiles.map(profile => profilesById.get(profile.id) || profile).concat(localProfiles);
+          return saved;
+        }
       } catch (e) {}
-      return JSON.parse(JSON.stringify(DEFAULT_STATE));
+
+      const primary = patients.find(patient => patient.is_self) || patients[0];
+      return { activeId: `patient-${primary.id}`, profiles, monthFilter: null };
     }
 
     function saveState() {
-      try { localStorage.setItem(STORE_KEY, JSON.stringify(state)); } catch (e) {}
+      try { localStorage.setItem(storeKey, JSON.stringify(state)); } catch (e) {}
     }
-
-    const state = loadState();
-    (state.customMetrics = state.customMetrics || []).forEach(registerCustom);
 
     /* ---------- Фильтр показателей для режима «Весь месяц» ---------- */
     function getVisibleMonthKeys() {
-      const allKeys = Object.keys(METRICS);
+      const allKeys = Object.keys(metrics);
       if (!Array.isArray(state.monthFilter)) return allKeys;
-      return state.monthFilter.filter(k => METRICS[k]);
+      return state.monthFilter.filter(k => metrics[k]);
     }
 
     function isAllMonthSelected() {
-      const allKeys = Object.keys(METRICS);
+      const allKeys = Object.keys(metrics);
       if (!Array.isArray(state.monthFilter)) return true;
       return allKeys.length > 0 && allKeys.every(k => state.monthFilter.includes(k));
     }
@@ -1518,7 +1536,7 @@
     }
 
     function toggleMetricMonthFilter(key) {
-      const allKeys = Object.keys(METRICS);
+      const allKeys = Object.keys(metrics);
       const current = new Set(getVisibleMonthKeys());
       if (current.has(key)) {
         current.delete(key);
@@ -1536,23 +1554,83 @@
     }
 
     function dayEntries(date) {
-      const byDate = state.entries[activeProfile().id];
-      return (byDate && byDate[dateKey(date)]) || {};
+      return entriesByDate[dateKey(date)] || {};
     }
 
-    function setEntry(metric, entry) {
-      const id = activeProfile().id;
-      const key = dateKey(selected);
-      state.entries[id] = state.entries[id] || {};
-      state.entries[id][key] = state.entries[id][key] || {};
-      state.entries[id][key][metric] = entry;
-      saveState();
+    async function measurementApi(path, options = {}) {
+      const response = await fetch(path, { cache: 'no-store', ...options });
+      if (response.status === 401) location.replace('/#login');
+      if (!response.ok) throw new Error('Measurement request failed');
+      return response.status === 204 ? null : response.json();
     }
 
-    function removeEntry(metric) {
-      const day = state.entries[activeProfile().id]?.[dateKey(selected)];
-      if (day) delete day[metric];
-      saveState();
+    function monthGridDates() {
+      const offset = (view.getDay() + 6) % 7;
+      const days = new Date(view.getFullYear(), view.getMonth() + 1, 0).getDate();
+      const start = addDays(view, -offset);
+      return [start, addDays(start, Math.ceil((offset + days) / 7) * 7 - 1)];
+    }
+
+    async function loadMeasurements() {
+      measurementRequest?.abort();
+      measurementRequest = new AbortController();
+      const { signal } = measurementRequest;
+      const patient = patientIds.get(activeProfile().id);
+      metrics = {};
+      entriesByDate = {};
+      measurementsReady = false;
+      addMetricButton.disabled = true;
+      metricStatus.textContent = patient ? 'Загрузка показателей…' : 'Показатели доступны для профилей из базы.';
+      renderAll();
+      if (!patient) return;
+
+      const dates = mode === 'day' ? [addDays(selected, -2), addDays(selected, 2)] : monthGridDates();
+      const [from, to] = dates.map(dateKey);
+      const query = new URLSearchParams({ from_date: from, to_date: to });
+      const path = `/patients/${patient}`;
+      try {
+        const types = await measurementApi(`${path}/measurement-types`, { signal });
+        const catalog = Object.fromEntries(types.map(type => [type.builtin_code || `custom-${type.id}`, metricFromType(type)]));
+        const history = await Promise.all(Object.entries(catalog).map(async ([key, metric]) => [
+          key, await measurementApi(`${path}/measurements/${metric.id}?${query}`, { signal })
+        ]));
+        if (signal.aborted) return;
+
+        for (const [key, readings] of history) {
+          for (const { date, value, secondary_value: secondary } of readings) {
+            entriesByDate[date] ??= {};
+            entriesByDate[date][key] = { value: secondary === null ? value : `${value}/${secondary}` };
+          }
+        }
+        metrics = catalog;
+        measurementsReady = true;
+        addMetricButton.disabled = false;
+        metricStatus.textContent = '';
+      } catch {
+        if (signal.aborted) return;
+        metricStatus.textContent = 'Не удалось загрузить показатели. Обновите страницу.';
+      }
+      renderAll();
+    }
+
+    async function changeMeasurements(path, method, data, onSuccess, status, message) {
+      if (savingMeasurement) return;
+      savingMeasurement = true;
+      status.textContent = '';
+      try {
+        const options = { method };
+        if (data !== null) {
+          options.headers = { 'Content-Type': 'application/json' };
+          options.body = JSON.stringify(data);
+        }
+        const result = await measurementApi(path, options);
+        onSuccess(result);
+        await loadMeasurements();
+      } catch {
+        (status.isConnected ? status : metricStatus).textContent = message;
+      } finally {
+        savingMeasurement = false;
+      }
     }
 
     /* ---------- Даты ---------- */
@@ -1574,22 +1652,22 @@
       selected = startOfDay(d);
       view = new Date(selected.getFullYear(), selected.getMonth(), 1);
       openMetric = null;
-      renderAll();
+      loadMeasurements();
     }
 
     function shiftDay(delta) { selectDate(addDays(selected, delta)); }
 
     function shiftMonth(delta) {
       view = new Date(view.getFullYear(), view.getMonth() + delta, 1);
-      renderCalendar();
-      if (mode === 'month') renderMonth();
+      if (mode === 'month') loadMeasurements();
+      else renderCalendar();
     }
 
     function setMode(m) {
       mode = m;
       openMetric = null;
       if (m === 'month') view = new Date(selected.getFullYear(), selected.getMonth(), 1);
-      renderAll();
+      loadMeasurements();
     }
 
     function esc(v) {
@@ -1599,13 +1677,10 @@
     /* ---------- Расписание ---------- */
     function dayItems(date, allowedKeys = null) {
       const day = dayEntries(date);
-      return Object.keys(day)
-        .filter(k => METRICS[k] && (!allowedKeys || allowedKeys.includes(k)))
-        .map(k => ({ key: k, m: METRICS[k], entry: day[k] }))
-        .sort((a, b) => a.entry.time.localeCompare(b.entry.time));
+      return Object.keys(metrics)
+        .filter(k => day[k] && (!allowedKeys || allowedKeys.includes(k)))
+        .map(k => ({ key: k, m: metrics[k], entry: day[k] }));
     }
-
-    const CLOCK_SVG = '<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><polyline points="12 7 12 12 15 14"/></svg>';
 
     function chipValue(key, v) {
       if (key !== 'sleep') return v;
@@ -1637,11 +1712,10 @@
           card.style.setProperty('--bg', it.m.bg);
           card.innerHTML = `
             <span class="ev-title">${esc(it.m.short)}</span>
-            <span class="ev-value">${esc(formatMetric(it.key, it.entry.value).replace(' / ', '/'))}</span>
-            <span class="ev-time">${CLOCK_SVG}${esc(it.entry.time)}</span>`;
+            <span class="ev-value">${esc(formatMetric(it.key, it.entry.value))}</span>`;
           list.appendChild(card);
         });
-        if (!items.length && offset === 0) list.innerHTML = '<div class="day-empty">Записей нет</div>';
+        if (measurementsReady && !items.length && offset === 0) list.innerHTML = '<div class="day-empty">Записей нет</div>';
         cols.appendChild(list);
       }
 
@@ -1657,13 +1731,9 @@
       grid.innerHTML = '';
 
       const allowedKeys = getVisibleMonthKeys();
-      const offset = (view.getDay() + 6) % 7;
-      const daysInMonth = new Date(view.getFullYear(), view.getMonth() + 1, 0).getDate();
-      const weeks = Math.ceil((offset + daysInMonth) / 7);
-      const start = addDays(view, -offset);
+      const [start, end] = monthGridDates();
 
-      for (let i = 0; i < weeks * 7; i++) {
-        const d = addDays(start, i);
+      for (let d = start; d <= end; d = addDays(d, 1)) {
         const cell = document.createElement('div');
         cell.className = 'month-cell';
         if (d.getMonth() !== view.getMonth()) cell.classList.add('muted');
@@ -1715,21 +1785,15 @@
     }
 
     /* ---------- Блок «Добавить показатель» / «Показывать» ---------- */
-    function defaultTime() {
-      if (!sameDay(selected, today)) return '09:00';
-      const n = new Date();
-      return `${String(n.getHours()).padStart(2, '0')}:${String(n.getMinutes()).padStart(2, '0')}`;
-    }
-
     function renderMetrics() {
       const titleEl = document.getElementById('metricTitle');
       const list = document.getElementById('metricList');
       list.innerHTML = '';
+      titleEl.textContent = mode === 'month' ? 'Показывать' : 'Добавить показатель';
+      if (!measurementsReady) return;
 
       /* Режим «Весь месяц» -> заголовок «Показывать» + чекбоксы «Всё» и каждого показателя */
       if (mode === 'month') {
-        titleEl.textContent = 'Показывать';
-
         const allChecked = isAllMonthSelected();
         const visibleKeys = new Set(getVisibleMonthKeys());
 
@@ -1742,8 +1806,8 @@
         allRow.onclick = () => toggleAllMonthFilter();
         list.appendChild(allRow);
 
-        Object.keys(METRICS).forEach(key => {
-          const m = METRICS[key];
+        Object.keys(metrics).forEach(key => {
+          const m = metrics[key];
           const checked = visibleKeys.has(key);
 
           const row = document.createElement('div');
@@ -1762,11 +1826,10 @@
       }
 
       /* Режим «По дням» -> стандартный блок «Добавить показатель» */
-      titleEl.textContent = 'Добавить показатель';
       const day = dayEntries(selected);
 
-      Object.keys(METRICS).forEach(key => {
-        const m = METRICS[key];
+      Object.keys(metrics).forEach(key => {
+        const m = metrics[key];
         const entry = day[key];
         const item = document.createElement('div');
 
@@ -1792,7 +1855,9 @@
     }
 
     function buildMetricForm(key, entry) {
-      const m = METRICS[key];
+      const m = metrics[key];
+      const patient = patientIds.get(activeProfile().id);
+      const path = `/patients/${patient}/measurements/${m.id}/${dateKey(selected)}`;
       const form = document.createElement('form');
       form.className = 'metric-form';
       form.innerHTML = `
@@ -1801,10 +1866,6 @@
                  placeholder="${esc(m.placeholder)}" value="${entry ? esc(entry.value) : ''}" aria-label="Значение">
           <span class="mf-unit">${esc(m.unit)}</span>
         </div>
-        <div class="mf-line">
-          <span class="mf-caption">Время</span>
-          <input class="mf-input mf-time" name="time" type="time" value="${entry ? esc(entry.time) : defaultTime()}">
-        </div>
         <div class="mf-error" role="alert"></div>
         <div class="mf-actions">
           <button type="submit" class="btn btn-primary">Сохранить</button>
@@ -1812,17 +1873,24 @@
           ${entry ? '<button type="button" class="btn btn-danger" data-act="delete">Удалить</button>' : ''}
         </div>`;
 
-      form.addEventListener('submit', ev => {
+      const errorStatus = form.querySelector('.mf-error');
+      const closeForm = () => { if (form.isConnected) openMetric = null; };
+      form.addEventListener('submit', async ev => {
         ev.preventDefault();
-        const res = parseMetric(key, form.elements.val.value);
-        if (res.error) { form.querySelector('.mf-error').textContent = res.error; return; }
-        setEntry(key, { value: res.value, time: form.elements.time.value || '00:00' });
-        openMetric = null;
-        renderAll();
+        const value = parseMetric(key, form.elements.val.value);
+        if (value.error) { errorStatus.textContent = value.error; return; }
+        const button = form.querySelector('[type="submit"]');
+        button.disabled = true;
+        await changeMeasurements(path, 'PUT', value, closeForm, errorStatus, 'Не удалось сохранить значение.');
+        button.disabled = false;
       });
       form.querySelector('[data-act="cancel"]').onclick = () => { openMetric = null; renderMetrics(); };
       const del = form.querySelector('[data-act="delete"]');
-      if (del) del.onclick = () => { removeEntry(key); openMetric = null; renderAll(); };
+      if (del) del.onclick = async () => {
+        del.disabled = true;
+        await changeMeasurements(path, 'DELETE', null, closeForm, errorStatus, 'Не удалось удалить значение.');
+        del.disabled = false;
+      };
       return form;
     }
 
@@ -1836,7 +1904,7 @@
       openMetric = null;
       saveState();
       renderProfiles();
-      renderAll();
+      loadMeasurements();
     }
 
     function renderProfiles() {
@@ -1890,7 +1958,8 @@
       const p = mode === 'edit' ? activeProfile() : { last: '', first: '', middle: '', age: '', height: '', weight: '' };
       document.getElementById('pdTitle').textContent = mode === 'edit' ? 'Редактировать профиль' : 'Новый профиль';
       ['last', 'first', 'middle', 'age', 'height', 'weight'].forEach(f => { pForm.elements[f].value = p[f] ?? ''; });
-      document.getElementById('pdDelete').style.display = (mode === 'edit' && state.profiles.length > 1) ? '' : 'none';
+      document.getElementById('pdDelete').style.display =
+        mode === 'edit' && !patientIds.has(p.id) && state.profiles.length > 1 ? '' : 'none';
       dialog.showModal();
       pForm.elements.last.focus();
     }
@@ -1918,20 +1987,21 @@
       dialog.close();
       openMetric = null;
       renderProfiles();
-      renderAll();
+      loadMeasurements();
     });
 
     document.getElementById('pdCancel').onclick = () => dialog.close();
     document.getElementById('pdDelete').onclick = () => {
       const id = activeProfile().id;
-      if (!confirm('Удалить этот профиль вместе со всеми записями?')) return;
+      if (patientIds.has(id) || state.profiles.length <= 1 || !confirm('Удалить этот профиль?')) return;
       state.profiles = state.profiles.filter(p => p.id !== id);
-      delete state.entries[id];
+      if (state.entries) delete state.entries[id];
       state.activeId = state.profiles[0].id;
+      openMetric = null;
       saveState();
       dialog.close();
       renderProfiles();
-      renderAll();
+      loadMeasurements();
     };
     dialog.addEventListener('click', ev => { if (ev.target === dialog) dialog.close(); });
 
@@ -1947,41 +2017,42 @@
       mForm.elements.label.focus();
     }
 
-    mForm.addEventListener('submit', ev => {
+    mForm.addEventListener('submit', async ev => {
       ev.preventDefault();
+      const patient = patientIds.get(activeProfile().id);
       const label = mForm.elements.label.value.trim();
       const unit = mForm.elements.unit.value.trim();
       if (!label) { mError.textContent = 'Введите название'; return; }
-      if (Object.values(METRICS).some(m => m.label.toLowerCase() === label.toLowerCase())) {
+      if (!unit) { mError.textContent = 'Введите единицу измерения'; return; }
+      if (Object.values(metrics).some(m => m.label.toLowerCase() === label.toLowerCase())) {
         mError.textContent = 'Такой показатель уже есть';
         return;
       }
-      const c = { id: 'c' + Date.now(), label, unit, color: CUSTOM_COLORS[state.customMetrics.length % CUSTOM_COLORS.length] };
-      state.customMetrics.push(c);
-      registerCustom(c);
-      if (Array.isArray(state.monthFilter)) {
-        state.monthFilter.push(c.id);
-      }
-      saveState();
-      mDialog.close();
-      openMetric = mode === 'day' ? c.id : null;
-      renderAll();
+
+      const button = mForm.querySelector('[type="submit"]');
+      button.disabled = true;
+      await changeMeasurements(`/patients/${patient}/measurement-types`, 'POST', { name: label, unit }, type => {
+        const key = `custom-${type.id}`;
+        if (Array.isArray(state.monthFilter)) state.monthFilter.push(key);
+        saveState();
+        mDialog.close();
+        openMetric = mode === 'day' ? key : null;
+      }, mError, 'Не удалось добавить показатель.');
+      button.disabled = false;
     });
 
     document.getElementById('mdCancel').onclick = () => mDialog.close();
     mDialog.addEventListener('click', ev => { if (ev.target === mDialog) mDialog.close(); });
 
     function deleteCustomMetric(key) {
-      if (!confirm(`Удалить показатель «${METRICS[key].label}» и все его записи?`)) return;
-      delete METRICS[key];
-      state.customMetrics = state.customMetrics.filter(c => c.id !== key);
-      if (Array.isArray(state.monthFilter)) {
-        state.monthFilter = state.monthFilter.filter(k => k !== key);
-      }
-      Object.values(state.entries).forEach(byDate => Object.values(byDate).forEach(day => { delete day[key]; }));
-      if (openMetric === key) openMetric = null;
-      saveState();
-      renderAll();
+      const metric = metrics[key];
+      if (savingMeasurement || !metric?.custom || !confirm(`Удалить показатель «${metric.label}» и все его записи?`)) return;
+      const patient = patientIds.get(activeProfile().id);
+      changeMeasurements(`/patients/${patient}/measurement-types/${metric.id}`, 'DELETE', null, () => {
+        if (openMetric === key) openMetric = null;
+        if (Array.isArray(state.monthFilter)) state.monthFilter = state.monthFilter.filter(k => k !== key);
+        saveState();
+      }, metricStatus, 'Не удалось удалить показатель.');
     }
 
     /* ---------- Старт ---------- */
@@ -1993,8 +2064,52 @@
       renderMetrics();
     }
 
-    renderProfiles();
-    renderAll();
+    const dashboardStatus = document.getElementById('dashboardStatus');
+    const logoutButton = document.getElementById('logoutButton');
+
+    async function loadDashboard() {
+      try {
+        const response = await fetch('/auth/session', { cache: 'no-store' });
+        if (response.status === 401) {
+          location.replace('/#login');
+          return;
+        }
+        if (!response.ok) throw new Error('Profile request failed');
+
+        const { user_id: userId, patients } = await response.json();
+        if (!patients.length) {
+          dashboardStatus.textContent = 'У аккаунта пока нет профиля пациента.';
+          return;
+        }
+        storeKey = `medspace-data-v2:${userId}`;
+        patientIds = new Map(patients.map(patient => [`patient-${patient.id}`, patient.id]));
+        state = loadState(patients);
+        renderProfiles();
+        document.querySelector('.main-container').hidden = false;
+        document.querySelector('.profile-panel').hidden = false;
+        dashboardStatus.textContent = '';
+        await loadMeasurements();
+      } catch {
+        dashboardStatus.textContent = 'Не удалось загрузить профили. Обновите страницу.';
+      }
+    }
+
+    logoutButton.addEventListener('click', async () => {
+      logoutButton.disabled = true;
+      try {
+        const response = await fetch('/auth/logout', { method: 'POST' });
+        if (!response.ok) throw new Error('Logout failed');
+        location.replace('/#login');
+      } catch {
+        dashboardStatus.textContent = 'Не удалось выйти. Попробуйте ещё раз.';
+        logoutButton.disabled = false;
+      }
+    });
+
+    window.addEventListener('pageshow', event => {
+      if (event.persisted) location.reload();
+    });
+    loadDashboard();
   </script>
 </body>
 </html>
