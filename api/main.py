@@ -272,6 +272,11 @@ class MeasurementResponse(MeasurementValueRequest):
     date: date
 
 
+class CalendarMeasurementSeries(BaseModel):
+    type: MeasurementTypeResponse
+    readings: list[MeasurementResponse]
+
+
 def call_patient_core(action, *args):
     try:
         return action(DB_PATH, *args)
@@ -399,6 +404,21 @@ def get_measurement_history(
         from_date.isoformat(), to_date.isoformat()
     )
 
+
+@app.get("/patients/{patient_id}/measurement-calendar", response_model=list[CalendarMeasurementSeries])
+def get_measurement_calendar(
+    patient_id: PatientId, from_date: date, to_date: date, user_id: AuthenticatedUserId,
+    response: Response,
+):
+    if not 0 <= (to_date - from_date).days <= 62:
+        raise HTTPException(status_code=422, detail="Invalid calendar date range")
+
+    types = list_measurement_types(patient_id, user_id)
+    response.headers["Cache-Control"] = "no-store"
+    return [
+        {"type": kind, "readings": get_measurement_history(patient_id, kind["id"], from_date, to_date, user_id)}
+        for kind in types
+    ]
 
 
 MedicationId = Annotated[int, PathParam(gt=0, le=2**63 - 1)]

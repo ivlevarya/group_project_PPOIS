@@ -1434,6 +1434,9 @@
       sleep: { label: 'Сон', short: 'Сон', color: '#5A4BA8', unit: 'ч', placeholder: '7,5', min: 0, max: 24 }
     };
     const CUSTOM_COLORS = ['#7C9BFF', '#9A86E0', '#6A8FD8', '#B09AE8', '#4F6FC4', '#8E7CC3'];
+    const CALENDAR_CACHE_TTL = 30_000;
+    const CALENDAR_CACHE_LIMIT = 12;
+    const measurementWindows = new Map();
     let metrics = {};
     let entriesByDate = {};
     let measurementRequest;
@@ -1578,49 +1581,89 @@
       return [start, addDays(start, Math.ceil((offset + days) / 7) * 7 - 1)];
     }
 
-    async function loadMeasurements() {
-      measurementRequest?.abort();
-      measurementRequest = new AbortController();
-      const { signal } = measurementRequest;
-      const patient = activeProfile().patientId;
-      metrics = {};
-      entriesByDate = {};
-      measurementsReady = false;
-      addMetricButton.disabled = true;
-      metricStatus.textContent = patient ? 'Загрузка показателей…' : 'Сохраните профиль, чтобы добавить показатели.';
-      renderAll();
-      if (!patient) return;
-
-      const dates = mode === 'day' ? [addDays(selected, -2), addDays(selected, 2)] : monthGridDates();
-      const [from, to] = dates.map(dateKey);
-      const query = new URLSearchParams({ from_date: from, to_date: to });
-      const path = `/patients/${patient}`;
-      try {
-        const types = await dashboardApi(`${path}/measurement-types`, { signal });
-        const catalog = Object.fromEntries(types.map(type => [type.builtin_code || `custom-${type.id}`, metricFromType(type)]));
-        const history = await Promise.all(Object.entries(catalog).map(async ([key, metric]) => [
-          key, await dashboardApi(`${path}/measurements/${metric.id}?${query}`, { signal })
-        ]));
-        if (signal.aborted) return;
-
-        for (const [key, readings] of history) {
-          for (const { date, value, secondary_value: secondary } of readings) {
-            entriesByDate[date] ??= {};
-            entriesByDate[date][key] = { value: secondary === null ? value : `${value}/${secondary}` };
-          }
-        }
-        metrics = catalog;
-        measurementsReady = true;
-        addMetricButton.disabled = false;
-        metricStatus.textContent = '';
-      } catch {
-        if (signal.aborted) return;
-        metricStatus.textContent = 'Не удалось загрузить показатели. Обновите страницу.';
-      }
-      renderAll();
+    function coversDates(range, patient, from, to) {
+      return range.patient === patient && range.from <= from && range.to >= to;
     }
 
-    async function changeMeasurements(path, method, data, onSuccess, status, message) {
+    function showMeasurementWindow(snapshot, message = '') {
+      metrics = snapshot?.metrics ?? {};
+      entriesByDate = snapshot?.entriesByDate ?? {};
+      measurementsReady = Boolean(snapshot);
+      addMetricButton.disabled = !measurementsReady;
+      metricStatus.textContent = message;
+    }
+
+    function measurementEntry(reading) {
+      const { value, secondary_value: secondary } = reading;
+      return { value: secondary === null ? value : `${value}/${secondary}` };
+    }
+
+    async function loadMeasurements() {
+      const patient = activeProfile().patientId;
+      const dates = mode === 'day' ? [addDays(selected, -2), addDays(selected, 2)] : monthGridDates();
+      const [from, to] = dates.map(dateKey);
+      if (measurementRequest && !coversDates(measurementRequest, patient, from, to)) {
+        measurementRequest.controller.abort();
+        measurementRequest = undefined;
+      }
+
+      const cached = [...measurementWindows.values()].reverse().find(snapshot => coversDates(snapshot, patient, from, to));
+      const loadingMessage = patient ? 'Загрузка показателей…' : 'Сохраните профиль, чтобы добавить показатели.';
+      showMeasurementWindow(cached, cached ? '' : loadingMessage);
+      renderAll();
+      if (!patient || measurementRequest || (cached && Date.now() - cached.loadedAt < CALENDAR_CACHE_TTL)) return;
+
+      const anchor = mode === 'day' ? selected : view;
+      const first = new Date(anchor.getFullYear(), anchor.getMonth(), 1);
+      const last = new Date(anchor.getFullYear(), anchor.getMonth() + 1, 0);
+      // Include the neighbouring days shown in the carousel and at the edges of the month grid.
+      const range = { patient, from: dateKey(addDays(first, -6)), to: dateKey(addDays(last, 6)) };
+      const key = `${patient}:${range.from}`;
+      const controller = new AbortController();
+      const request = { ...range, controller };
+      measurementRequest = request;
+      const { signal } = controller;
+      const query = new URLSearchParams({ from_date: range.from, to_date: range.to });
+      try {
+        const series = await dashboardApi(`/patients/${patient}/measurement-calendar?${query}`, { signal });
+        if (signal.aborted) return;
+
+        const snapshot = { ...range, loadedAt: Date.now(), metrics: {}, entriesByDate: {} };
+        for (const { type, readings } of series) {
+          const metricKey = type.builtin_code || `custom-${type.id}`;
+          snapshot.metrics[metricKey] = metricFromType(type);
+          for (const reading of readings) {
+            snapshot.entriesByDate[reading.date] ??= {};
+            snapshot.entriesByDate[reading.date][metricKey] = measurementEntry(reading);
+          }
+        }
+        measurementWindows.delete(key);
+        measurementWindows.set(key, snapshot);
+        if (measurementWindows.size > CALENDAR_CACHE_LIMIT) {
+          measurementWindows.delete(measurementWindows.keys().next().value);
+        }
+        // The current input stays intact when a background refresh finishes during editing.
+        if (!measurementsReady || openMetric === null) {
+          showMeasurementWindow(snapshot);
+          renderMeasurementViews();
+        }
+      } catch {
+        if (signal.aborted) return;
+        metricStatus.textContent = measurementsReady
+          ? 'Не удалось обновить показатели.'
+          : 'Не удалось загрузить показатели. Обновите страницу.';
+      } finally {
+        if (measurementRequest === request) measurementRequest = undefined;
+      }
+    }
+
+    function updateCachedMeasurements(patient, update) {
+      for (const snapshot of measurementWindows.values()) {
+        if (snapshot.patient === patient) update(snapshot);
+      }
+    }
+
+    async function changeMeasurements(patient, path, method, data, onSuccess, status, message) {
       if (savingMeasurement) return;
       savingMeasurement = true;
       status.textContent = '';
@@ -1631,8 +1674,12 @@
           options.body = JSON.stringify(data);
         }
         const result = await dashboardApi(path, options);
+        if (measurementRequest?.patient === patient) {
+          measurementRequest.controller.abort();
+          measurementRequest = undefined;
+        }
         onSuccess(result);
-        await loadMeasurements();
+        if (activeProfile().patientId === patient) await loadMeasurements();
       } catch {
         (status.isConnected ? status : metricStatus).textContent = message;
       } finally {
@@ -1864,7 +1911,8 @@
     function buildMetricForm(key, entry) {
       const m = metrics[key];
       const patient = activeProfile().patientId;
-      const path = `/patients/${patient}/measurements/${m.id}/${dateKey(selected)}`;
+      const date = dateKey(selected);
+      const path = `/patients/${patient}/measurements/${m.id}/${date}`;
       const form = document.createElement('form');
       form.className = 'metric-form';
       form.innerHTML = `
@@ -1881,21 +1929,29 @@
         </div>`;
 
       const errorStatus = form.querySelector('.mf-error');
-      const closeForm = () => { if (form.isConnected) openMetric = null; };
+      const updateEntry = reading => {
+        updateCachedMeasurements(patient, snapshot => {
+          if (!coversDates(snapshot, patient, date, date)) return;
+          const entries = snapshot.entriesByDate[date] ??= {};
+          if (reading) entries[key] = measurementEntry(reading);
+          else delete entries[key];
+        });
+        if (form.isConnected) openMetric = null;
+      };
       form.addEventListener('submit', async ev => {
         ev.preventDefault();
         const value = parseMetric(key, form.elements.val.value);
         if (value.error) { errorStatus.textContent = value.error; return; }
         const button = form.querySelector('[type="submit"]');
         button.disabled = true;
-        await changeMeasurements(path, 'PUT', value, closeForm, errorStatus, 'Не удалось сохранить значение.');
+        await changeMeasurements(patient, path, 'PUT', value, updateEntry, errorStatus, 'Не удалось сохранить значение.');
         button.disabled = false;
       });
       form.querySelector('[data-act="cancel"]').onclick = () => { openMetric = null; renderMetrics(); };
       const del = form.querySelector('[data-act="delete"]');
       if (del) del.onclick = async () => {
         del.disabled = true;
-        await changeMeasurements(path, 'DELETE', null, closeForm, errorStatus, 'Не удалось удалить значение.');
+        await changeMeasurements(patient, path, 'DELETE', null, updateEntry, errorStatus, 'Не удалось удалить значение.');
         del.disabled = false;
       };
       return form;
@@ -2043,6 +2099,9 @@
       await applyProfileChange(async () => {
         if (profile.patientId) {
           await dashboardApi(`/patients/${profile.patientId}`, { method: 'DELETE' });
+          for (const [key, snapshot] of measurementWindows) {
+            if (snapshot.patient === profile.patientId) measurementWindows.delete(key);
+          }
         }
         state.profiles = state.profiles.filter(p => p.id !== profile.id);
         if (state.entries) delete state.entries[profile.id];
@@ -2080,12 +2139,13 @@
 
       const button = mForm.querySelector('[type="submit"]');
       button.disabled = true;
-      await changeMeasurements(`/patients/${patient}/measurement-types`, 'POST', { name: label, unit }, type => {
+      await changeMeasurements(patient, `/patients/${patient}/measurement-types`, 'POST', { name: label, unit }, type => {
         const key = `custom-${type.id}`;
+        updateCachedMeasurements(patient, snapshot => { snapshot.metrics[key] = metricFromType(type); });
         if (Array.isArray(state.monthFilter)) state.monthFilter.push(key);
         saveState();
         mDialog.close();
-        openMetric = mode === 'day' ? key : null;
+        if (activeProfile().patientId === patient) openMetric = mode === 'day' ? key : null;
       }, mError, 'Не удалось добавить показатель.');
       button.disabled = false;
     });
@@ -2097,7 +2157,11 @@
       const metric = metrics[key];
       if (savingMeasurement || !metric?.custom || !confirm(`Удалить показатель «${metric.label}» и все его записи?`)) return;
       const patient = activeProfile().patientId;
-      changeMeasurements(`/patients/${patient}/measurement-types/${metric.id}`, 'DELETE', null, () => {
+      changeMeasurements(patient, `/patients/${patient}/measurement-types/${metric.id}`, 'DELETE', null, () => {
+        updateCachedMeasurements(patient, snapshot => {
+          delete snapshot.metrics[key];
+          Object.values(snapshot.entriesByDate).forEach(entries => delete entries[key]);
+        });
         if (openMetric === key) openMetric = null;
         if (Array.isArray(state.monthFilter)) state.monthFilter = state.monthFilter.filter(k => k !== key);
         saveState();
@@ -2107,9 +2171,13 @@
     /* ---------- Старт ---------- */
     function renderAll() {
       renderMode();
+      renderCalendar();
+      renderMeasurementViews();
+    }
+
+    function renderMeasurementViews() {
       renderCarousel();
       if (mode === 'month') renderMonth();
-      renderCalendar();
       renderMetrics();
     }
 
