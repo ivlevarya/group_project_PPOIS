@@ -224,3 +224,41 @@ std::int64_t UserRepository::registerUserWithPatient(const User& user) {
     }
 }
 
+
+std::optional<std::string> UserRepository::getPasswordHashById(std::int64_t id) {
+    auto* db = database.getConnection();
+    auto statement = prepareStatement(db, "SELECT password_hash FROM users WHERE id = ?;");
+    checkResult(db, sqlite3_bind_int64(statement.get(), 1, id));
+    const int result = sqlite3_step(statement.get());
+    if (result == SQLITE_DONE) return std::nullopt;
+    checkResult(db, result, SQLITE_ROW);
+    return readOptionalText(statement.get(), 0);
+}
+
+bool UserRepository::updatePasswordHash(std::int64_t id, const std::string& expectedHash,
+                                        const std::string& newHash) {
+    auto* db = database.getConnection();
+    auto statement = prepareStatement(db, "UPDATE users SET password_hash = ? WHERE id = ? AND password_hash = ?;");
+    checkResult(db, sqlite3_bind_text(statement.get(), 1, newHash.c_str(), -1, SQLITE_TRANSIENT));
+    checkResult(db, sqlite3_bind_int64(statement.get(), 2, id));
+    checkResult(db, sqlite3_bind_text(statement.get(), 3, expectedHash.c_str(), -1, SQLITE_TRANSIENT));
+    checkResult(db, sqlite3_step(statement.get()), SQLITE_DONE);
+    return sqlite3_changes(db) == 1;
+}
+
+bool UserRepository::deleteAccount(std::int64_t id, const std::string& expectedHash) {
+    Database::Transaction transaction(database, Database::TransactionMode::Write);
+    const auto actualHash = getPasswordHashById(id);
+    if (!actualHash || *actualHash != expectedHash) return false;
+
+    auto* db = database.getConnection();
+    // Patient-owned data is removed by foreign-key cascades before removing the account.
+    auto patients = prepareStatement(db, "DELETE FROM patients WHERE user_id = ?;");
+    checkResult(db, sqlite3_bind_int64(patients.get(), 1, id));
+    checkResult(db, sqlite3_step(patients.get()), SQLITE_DONE);
+    auto user = prepareStatement(db, "DELETE FROM users WHERE id = ?;");
+    checkResult(db, sqlite3_bind_int64(user.get(), 1, id));
+    checkResult(db, sqlite3_step(user.get()), SQLITE_DONE);
+    transaction.commit();
+    return true;
+}

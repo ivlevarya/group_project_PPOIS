@@ -1051,7 +1051,7 @@
     #medDashboard[hidden], .profile-panel[hidden], .course-dates[hidden] { display: none; }
     .med-status { color: var(--text-muted); font-size: 14px; min-height: 1.5em; margin-top: 8px; }
     .btn-add:disabled, .btn-history:disabled, .btn:disabled { opacity: 0.65; cursor: default; }
-    .logout-btn { margin-top: 8px; }
+
 
     @media (max-width: 900px) {
       body { padding: 16px; }
@@ -1071,7 +1071,7 @@
       .nav-btn, .settings-btn { width: 44px; }
       .nav-label, .brand-text, .settings-arrow { display: none; }
       .sidebar-bottom { display: flex; border: 0; padding: 0; }
-      .logout-btn { margin-top: 0; }
+
       .dashboard-grid { grid-template-columns: minmax(0, 1fr); }
       .right-sticky { position: static; }
       .profile-panel, .profile-panel:hover, .profile-panel:focus-within {
@@ -1167,7 +1167,7 @@
     </div>
 
     <div class="sidebar-bottom">
-      <button class="settings-btn" aria-label="Настройки">
+      <a class="settings-btn" href="/app/settings" aria-label="Настройки">
         <div class="settings-left">
           <span class="nav-icon-wrap">
             <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
@@ -1178,15 +1178,7 @@
           <span class="nav-label">Настройки</span>
         </div>
         <span class="settings-arrow">&#8250;</span>
-      </button>
-      <button type="button" class="nav-btn logout-btn" id="logoutButton" aria-label="Выйти" title="Выйти">
-        <span class="nav-icon-wrap" aria-hidden="true">
-          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-            <path d="M10 17l5-5-5-5m5 5H3m12-8h4a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-4"/>
-          </svg>
-        </span>
-        <span class="nav-label">Выйти</span>
-      </button>
+      </a>
     </div>
   </aside>
 
@@ -1805,18 +1797,6 @@
         medStatus.textContent = 'Не удалось загрузить профили. Обновите страницу.';
       }
     }
-
-    const logoutButton = document.getElementById('logoutButton');
-    logoutButton.addEventListener('click', async () => {
-      logoutButton.disabled = true;
-      try {
-        await api('/auth/logout', { method: 'POST' });
-        location.replace('/#login');
-      } catch {
-        medStatus.textContent = 'Не удалось выйти. Попробуйте ещё раз.';
-        logoutButton.disabled = false;
-      }
-    });
 
     window.addEventListener('pageshow', event => {
       if (event.persisted) location.reload();

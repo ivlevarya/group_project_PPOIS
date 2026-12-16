@@ -24,6 +24,7 @@ DASHBOARD_PAGE = START_PAGE.with_name("main page.html")
 ANALYSES_PAGE = START_PAGE.with_name("analyses.html")
 MEDICATIONS_PAGE = START_PAGE.with_name("pills.html")
 DOCTORS_PAGE = START_PAGE.with_name("doctors.html")
+SETTINGS_PAGE = START_PAGE.with_name("settings.html")
 
 
 @app.get("/", include_in_schema=False)
@@ -269,6 +270,11 @@ def doctors_page(request: Request):
     return authenticated_page(request, DOCTORS_PAGE, include_session=True)
 
 
+@app.get("/app/settings", include_in_schema=False)
+def settings_page(request: Request):
+    return authenticated_page(request, SETTINGS_PAGE, include_session=True)
+
+
 @app.get("/assets/visits.js", include_in_schema=False)
 def visits_script():
     return FileResponse(DOCTORS_PAGE.with_name("visits.js"), media_type="text/javascript",
@@ -285,6 +291,51 @@ def get_me(user_id: int = Depends(get_authenticated_user_id)):
 PatientId = Annotated[int, PathParam(gt=0, le=2**63 - 1)]
 MeasurementTypeId = Annotated[int, PathParam(gt=0, le=2**63 - 1)]
 AuthenticatedUserId = Annotated[int, Depends(get_authenticated_user_id)]
+
+
+class ConfirmAccountRequest(BaseModel):
+    current_password: Annotated[str, StringConstraints(min_length=1)]
+
+
+class ChangePasswordRequest(ConfirmAccountRequest):
+    new_password: Annotated[str, StringConstraints(min_length=8)]
+    confirm_password: str
+
+    @model_validator(mode="after")
+    def check_password_confirmation(self):
+        if self.new_password != self.confirm_password:
+            raise ValueError("Passwords do not match")
+        return self
+
+
+def verify_current_password(user_id: int, password: str) -> str:
+    password_hash = medspase_core.get_password_hash_by_id(DB_PATH, user_id)
+    if password_hash is None:
+        raise HTTPException(status_code=401, detail="Account no longer exists")
+    try:
+        password_hasher.verify(password_hash, password)
+    except VerifyMismatchError as exc:
+        raise HTTPException(status_code=403, detail="Incorrect current password") from exc
+    return password_hash
+
+
+@app.put("/auth/password", status_code=204, response_class=Response, tags=["Auth"])
+def change_password(request: ChangePasswordRequest, user_id: AuthenticatedUserId):
+    expected_hash = verify_current_password(user_id, request.current_password)
+    password_hash = password_hasher.hash(request.new_password)
+    if not medspase_core.update_password_hash(DB_PATH, user_id, expected_hash, password_hash):
+        raise HTTPException(status_code=409, detail="Account changed. Try again.")
+
+
+@app.delete("/auth/account", status_code=204, response_class=Response, tags=["Auth"])
+def delete_account(data: ConfirmAccountRequest, user_id: AuthenticatedUserId, request: Request):
+    expected_hash = verify_current_password(user_id, data.current_password)
+    if not medspase_core.delete_account(DB_PATH, user_id, expected_hash):
+        raise HTTPException(status_code=409, detail="Account changed. Try again.")
+    response = Response(status_code=204)
+    response.delete_cookie(SESSION_COOKIE, httponly=True, secure=request.url.scheme == "https", samesite="lax")
+    return response
+
 
 
 class PatientSummary(BaseModel):

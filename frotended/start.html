@@ -496,6 +496,9 @@
       .screen.enter { animation: none; }
       .pill, .submit { transition: none; }
     }
+    .form-message { margin-top: 12px; font-size: 13px; text-align: center; }
+    .form-message:empty { display: none; }
+    .form-message[data-error="true"] { color: #D92D20; }
   </style>
 </head>
 <body>
@@ -636,6 +639,14 @@
               <small class="err"></small>
             </label>
 
+            <label class="field">
+              <span class="lbl">Отчество (необязательно)</span>
+              <span class="inp">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4.4 3.6-7 8-7s8 2.6 8 7"/></svg>
+                <input name="middle" type="text" maxlength="40" placeholder="Отчество" autocomplete="additional-name">
+              </span>
+            </label>
+
             <label class="field" data-name="email">
               <span class="lbl">Email<i>*</i></span>
               <span class="inp">
@@ -673,6 +684,7 @@
             <small class="err" id="agreeErr"></small>
 
             <button type="submit" class="submit">Зарегистрироваться</button>
+            <p class="form-message" role="status"></p>
           </form>
         </div>
       </div>
@@ -710,6 +722,7 @@
             </label>
 
             <button type="submit" class="submit">Войти</button>
+            <p class="form-message" role="status"></p>
             <p class="alt">Нет аккаунта? <a class="dotted" href="#register">Зарегистрироваться</a></p>
           </form>
         </div>
@@ -879,7 +892,6 @@
 
   <script>
     // Куда переходить после успешной регистрации / входа
-    const APP_URL = 'index-v8.html';
 
     /* ---------- Экраны (кнопка «Назад» в браузере работает) ---------- */
     const screens = ['home', 'register', 'login'];
@@ -958,14 +970,58 @@
       });
     }
 
-    function finish(form) {
-      const btn = form.querySelector('.submit');
-      btn.disabled = true;
-      btn.textContent = 'Готово…';
-      setTimeout(() => { location.href = APP_URL; }, 500);
+    const regForm = document.getElementById('registerForm');
+    const logForm = document.getElementById('loginForm');
+
+    function setFormMessage(form, message = '', error = false) {
+      const status = form.querySelector('.form-message');
+      status.textContent = message;
+      status.dataset.error = error;
     }
 
-    const regForm = document.getElementById('registerForm');
+    async function apiRequest(path, body) {
+      const response = await fetch(path, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(body)
+      });
+      if (!response.ok) throw Object.assign(new Error('API request failed'), { status: response.status });
+      return response.status === 204 ? null : response.json();
+    }
+
+    async function submit(form, action) {
+      const button = form.querySelector('.submit');
+      if (button.disabled) return;
+      const label = button.textContent;
+      button.disabled = true;
+      button.textContent = 'Подождите…';
+      setFormMessage(form);
+      try {
+        await action();
+      } catch (error) {
+        if (error.status === 409 && form === regForm) {
+          setError(regForm.querySelector('[data-name="email"]'), 'Этот email уже зарегистрирован');
+          regForm.elements.email.focus();
+        } else if (error.status === 401 && form === logForm) {
+          setFormMessage(form, 'Неверный email или пароль.', true);
+        } else if (error.status === 400 || error.status === 422) {
+          setFormMessage(form, 'Проверьте введённые данные.', true);
+        } else {
+          setFormMessage(form, 'Не удалось выполнить запрос. Попробуйте ещё раз.', true);
+        }
+      } finally {
+        button.disabled = false;
+        button.textContent = label;
+      }
+    }
+
+    async function signIn(credentials) {
+      await apiRequest('/auth/session', credentials);
+      logForm.reset();
+      setFormMessage(logForm);
+      location.assign('/app');
+    }
+
     bindLive(regForm, ['first', 'last', 'email', 'password', 'confirm']);
     regForm.elements.agree.addEventListener('change', () => {
       document.getElementById('agreeErr').textContent = '';
@@ -979,10 +1035,11 @@
       let ok = true;
       const check = (name, bad, msg) => { setError(get(name), bad ? msg : ''); if (bad) ok = false; };
 
+      setFormMessage(regForm);
       check('first', !f.first.value.trim(), 'Введите имя');
       check('last', !f.last.value.trim(), 'Введите фамилию');
       check('email', !EMAIL_RE.test(f.email.value.trim()), 'Введите корректный email');
-      check('password', f.password.value.length < 8, 'Минимум 8 символов');
+      check('password', [...f.password.value].length < 8, 'Минимум 8 символов');
       check('confirm', f.confirm.value !== f.password.value || !f.confirm.value, 'Пароли не совпадают');
 
       const agreed = f.agree.checked;
@@ -990,24 +1047,50 @@
       document.getElementById('agreeErr').textContent = agreed ? '' : 'Необходимо согласиться с условиями';
       if (!agreed) ok = false;
 
-      if (!ok) { const bad = regForm.querySelector('.invalid input'); if (bad) bad.focus(); return; }
-      finish(regForm);
+      if (!ok) {
+        regForm.querySelector('.invalid input')?.focus();
+        return;
+      }
+
+      submit(regForm, async () => {
+        const credentials = { email: f.email.value.trim(), password: f.password.value };
+        await apiRequest('/auth/register', {
+          ...credentials,
+          first_name: f.first.value.trim(),
+          last_name: f.last.value.trim(),
+          middle_name: f.middle.value.trim() || null,
+          confirm_password: f.confirm.value,
+          accept_terms: agreed
+        });
+        regForm.reset();
+
+        try {
+          await signIn(credentials);
+        } catch {
+          logForm.elements.email.value = credentials.email;
+          setFormMessage(logForm, 'Аккаунт создан. Войдите с указанным паролем.');
+          location.hash = 'login';
+        }
+      });
     });
 
-    const logForm = document.getElementById('loginForm');
     bindLive(logForm, ['email', 'password']);
-
     logForm.addEventListener('submit', ev => {
       ev.preventDefault();
       const f = logForm.elements;
       const get = n => logForm.querySelector(`.field[data-name="${n}"]`);
-      let ok = true;
-      const emailBad = !EMAIL_RE.test(f.email.value.trim());
+      const email = f.email.value.trim();
+      const emailBad = !EMAIL_RE.test(email);
       const passBad = !f.password.value;
+
+      setFormMessage(logForm);
       setError(get('email'), emailBad ? 'Введите корректный email' : '');
       setError(get('password'), passBad ? 'Введите пароль' : '');
-      if (emailBad || passBad) { logForm.querySelector('.invalid input').focus(); return; }
-      finish(logForm);
+      if (emailBad || passBad) {
+        logForm.querySelector('.invalid input').focus();
+        return;
+      }
+      submit(logForm, () => signIn({ email, password: f.password.value }));
     });
   </script>
 </body>

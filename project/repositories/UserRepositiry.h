@@ -24,6 +24,9 @@ public:
 
     std::optional<UserWithId> getUserByEmail(const std::string& email);
     std::optional<PersonName> getNameById(std::int64_t id);
+    std::optional<std::string> getPasswordHashById(std::int64_t id);
+    bool updatePasswordHash(std::int64_t id, const std::string& expectedHash, const std::string& newHash);
+    bool deleteAccount(std::int64_t id, const std::string& expectedHash);
     void updateName(std::int64_t id, const PersonName& name);
 
     std::int64_t registerUserWithPatient(const User& user);

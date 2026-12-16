@@ -167,7 +167,6 @@
     .nav-btn.active { background: var(--accent-periwinkle); }
     .settings-btn { background: var(--accent-periwinkle); }
 
-    .logout-btn { margin-top: 8px; }
     .dashboard-status { position: relative; z-index: 1; padding: 12px; }
     .dashboard-status:empty { display: none; }
     .main-container[hidden], .profile-panel[hidden] { display: none; }
@@ -1258,7 +1257,7 @@
     </div>
 
     <div class="sidebar-bottom">
-      <button class="settings-btn">
+      <a class="settings-btn" href="/app/settings" aria-label="Настройки">
         <div class="settings-left">
           <span class="nav-icon-wrap">
             <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
@@ -1269,15 +1268,7 @@
           <span class="nav-label">Настройки</span>
         </div>
         <span class="settings-arrow">&#8250;</span>
-      </button>
-      <button type="button" class="nav-btn logout-btn" id="logoutButton" aria-label="Выйти" title="Выйти">
-        <span class="nav-icon-wrap" aria-hidden="true">
-          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-            <path d="M10 17l5-5-5-5m5 5H3m12-8h4a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-4"/>
-          </svg>
-        </span>
-        <span class="nav-label">Выйти</span>
-      </button>
+      </a>
     </div>
   </aside>
 
@@ -2273,7 +2264,6 @@
     }
 
     const dashboardStatus = document.getElementById('dashboardStatus');
-    const logoutButton = document.getElementById('logoutButton');
 
     async function loadDashboard() {
       try {
@@ -2302,18 +2292,6 @@
         dashboardStatus.textContent = 'Не удалось загрузить профили. Обновите страницу.';
       }
     }
-
-    logoutButton.addEventListener('click', async () => {
-      logoutButton.disabled = true;
-      try {
-        const response = await fetch('/auth/logout', { method: 'POST' });
-        if (!response.ok) throw new Error('Logout failed');
-        location.replace('/#login');
-      } catch {
-        dashboardStatus.textContent = 'Не удалось выйти. Попробуйте ещё раз.';
-        logoutButton.disabled = false;
-      }
-    });
 
     window.addEventListener('pageshow', event => {
       if (event.persisted) location.reload();

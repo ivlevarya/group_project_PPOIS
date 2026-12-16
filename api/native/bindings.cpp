@@ -323,6 +323,20 @@ PYBIND11_MODULE(medspase_core, m) {
 
     m.def("get_user_by_email", &getUserByEmail);
 
+    m.def("get_password_hash_by_id", [](const std::string& path, std::int64_t id) {
+        Database database(path);
+        return UserRepository(database).getPasswordHashById(id);
+    });
+    m.def("update_password_hash", [](const std::string& path, std::int64_t id,
+                                    const std::string& expected, const std::string& replacement) {
+        Database database(path);
+        return UserRepository(database).updatePasswordHash(id, expected, replacement);
+    });
+    m.def("delete_account", [](const std::string& path, std::int64_t id, const std::string& expected) {
+        Database database(path);
+        return UserRepository(database).deleteAccount(id, expected);
+    });
+
     py::register_exception<PatientResourceNotFound>(m, "PatientResourceNotFound");
     m.def("list_patients", &listPatients);
     m.def("create_family_profile", &createFamilyProfile);
