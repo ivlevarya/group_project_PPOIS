@@ -281,6 +281,12 @@ def visits_script():
                         headers={"Cache-Control": "no-cache"})
 
 
+@app.get("/assets/measurement-display.js", include_in_schema=False)
+def measurement_display_script():
+    return FileResponse(START_PAGE.with_name("measurement-display.js"), media_type="text/javascript",
+                        headers={"Cache-Control": "no-cache"})
+
+
 @app.get("/auth/me")
 def get_me(user_id: int = Depends(get_authenticated_user_id)):
     return {

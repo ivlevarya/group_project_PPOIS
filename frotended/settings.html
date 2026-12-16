@@ -7,6 +7,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Gentium+Book+Plus:wght@700&family=Montserrat:wght@400;500;600;700&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
+  <link rel="preload" href="/assets/measurement-display.js" as="script">
   <style>
     :root {
       --bg-main: #C5CDE7;
@@ -614,6 +615,7 @@
   </dialog>
 
   <script type="application/json" id="browserSession">__MEDSPACE_BROWSER_SESSION__</script>
+  <script src="/assets/measurement-display.js"></script>
   <script>
     const accountsList = document.getElementById('accountsList');
     let profile;
@@ -759,15 +761,13 @@
       const query = 'from_date=0001-01-01&to_date=9999-12-31';
       const groups = await Promise.all(types.map(async type => {
         const readings = await api(`${path}/measurements/${type.id}?${query}`);
-        return readings.map(reading => {
-          const values = [reading.value, reading.secondary_value].filter(value => value != null);
-          return {
-            date: reading.date,
-            time: '—',
-            label: type.name,
-            value: `${values.join('/')} ${type.unit}`.trim()
-          };
-        });
+        const { label, unit } = measurementPresentation(type);
+        return readings.map(reading => ({
+          date: reading.date,
+          time: '—',
+          label,
+          value: formatMeasurementValue(type.builtin_code, measurementValue(reading), unit)
+        }));
       }));
       return groups.flat().sort((first, second) => first.date.localeCompare(second.date));
     }
@@ -829,7 +829,7 @@
           if (exam.file && exam.file.name) details.push(`Файл результата: ${exam.file.name}`);
           return [
             printableValue(exam.name),
-            exam.status === 'done' ? 'Сдан' : 'Запланирован',
+            exam.status === 'done' ? 'Завершено' : 'В планах',
             printableDate(exam.date),
             details.join('; ') || '—'
           ];
