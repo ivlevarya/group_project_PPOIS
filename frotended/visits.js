@@ -1,30 +1,18 @@
-const PROFILE_STORE_KEY = 'medspace-data-v1';
-const VISITS_STORE_KEY = 'medspace-visits-v1';
-const DOCTORS_STORE_KEY = 'medspace-doctors-v1';
-
-const DEFAULT_STATE = {
-  activeId: 'p1',
-  profiles: [
-    { id: 'p1', last: 'Егорченкова', first: 'Анастасия', middle: 'Дмитриевна', age: 43, height: 168, weight: 61 },
-    { id: 'p2', last: 'Егорченков', first: 'Сергей', middle: '', age: null, height: null, weight: null },
-    { id: 'p3', last: 'Егорченкова', first: 'Кира', middle: '', age: null, height: null, weight: null },
-    { id: 'p4', last: 'Егорченков', first: 'Мирослав', middle: '', age: null, height: null, weight: null }
-  ],
-  entries: {},
-  monthFilter: null
-};
-
 const dialog = document.getElementById('visitDialog');
 const form = document.getElementById('visitForm');
+const doctorForm = document.getElementById('doctorForm');
 const visitHistoryDialog = document.getElementById('visitHistoryDialog');
 const doctorDialog = document.getElementById('doctorDialog');
 const doctorFilter = document.getElementById('doctorFilter');
 const pageError = document.getElementById('pageError');
+const pageColumns = document.querySelector('.page-columns');
 const visitError = document.getElementById('visitError');
 const doctorError = document.getElementById('doctorError');
 let state;
-let visits;
-let doctors;
+let profileKey;
+let loading;
+const profileData = new Map();
+const pendingFavorites = new Set();
 let editingId = null;
 let editingProfileId = null;
 let editingDoctorId = null;
@@ -32,36 +20,54 @@ let editingDoctorProfileId = null;
 let returnToHistory = false;
 let midnightTimer;
 
-function readProfileState() {
-  const raw = localStorage.getItem(PROFILE_STORE_KEY);
-  if (raw === null) return JSON.parse(JSON.stringify(DEFAULT_STATE));
-  const saved = JSON.parse(raw);
-  if (!saved || !Array.isArray(saved.profiles) || !saved.profiles.length) {
-    throw new Error('Неверный формат профилей');
-  }
-  if (!saved.profiles.some(profile => profile.id === saved.activeId)) {
-    saved.activeId = saved.profiles[0].id;
-  }
-  return saved;
+async function api(path, options = {}) {
+  const response = await fetch(path, { cache: 'no-store', ...options });
+  if (response.status === 401) location.replace('/#login');
+  if (!response.ok) throw new Error('Doctors and visits request failed');
+  return response.status === 204 ? null : response.json();
 }
 
-function readProfileLists(key, label) {
-  const raw = localStorage.getItem(key);
-  if (raw === null) return {};
-  const saved = JSON.parse(raw);
-  if (!saved || typeof saved !== 'object' || Array.isArray(saved) ||
-      Object.values(saved).some(list => !Array.isArray(list))) {
-    throw new Error(`Неверный формат: ${label}`);
-  }
-  return saved;
+function profilePreferences() {
+  try { return JSON.parse(localStorage.getItem(profileKey)) || {}; }
+  catch { return {}; }
 }
 
-function readVisits() {
-  return readProfileLists(VISITS_STORE_KEY, 'визиты');
+function profileFromPatient(patient) {
+  const [first = '', ...last] = patient.name.trim().split(/\s+/);
+  return {
+    id: `patient-${patient.id}`, patientId: patient.id, isSelf: patient.is_self,
+    first: patient.first_name ?? first, last: patient.last_name ?? last.join(' '),
+    middle: patient.middle_name ?? '', age: patient.age,
+    height: patient.height_cm, weight: patient.weight_kg
+  };
 }
 
-function readDoctors() {
-  return readProfileLists(DOCTORS_STORE_KEY, 'врачи');
+function activeProfile() {
+  return state.profiles.find(profile => profile.id === state.activeId);
+}
+
+function pathFor(profileId, collection, id = null) {
+  const profile = state.profiles.find(item => item.id === profileId);
+  const base = `/patients/${profile.patientId}/${collection}`;
+  return id === null ? base : `${base}/${id}`;
+}
+
+function fromVisit(row) {
+  return { id: String(row.id), name: row.title, doctor: row.doctor_name, date: row.date, note: row.note };
+}
+
+function fromDoctor(row) {
+  return {
+    id: String(row.id), name: row.full_name, favorite: row.is_favorite,
+    specialty: row.specialty, workplace: row.workplace, contacts: row.contacts
+  };
+}
+
+function toDoctor(doctor) {
+  return {
+    full_name: doctor.name, specialty: doctor.specialty, workplace: doctor.workplace,
+    contacts: doctor.contacts, is_favorite: doctor.favorite
+  };
 }
 
 function esc(value) {
@@ -82,7 +88,7 @@ function profileStat(value) {
 }
 
 function renderProfiles() {
-  const active = state.profiles.find(profile => profile.id === state.activeId);
+  const active = activeProfile();
   const others = state.profiles.filter(profile => profile.id !== active.id);
   const miniButton = (profile, activeClass = '') => `
     <button type="button" class="mini-avatar${activeClass}" data-profile-id="${esc(profile.id)}"
@@ -113,8 +119,7 @@ function renderProfiles() {
 }
 
 function sortedVisits() {
-  return (visits[state.activeId] || []).slice()
-    .sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
+  return (profileData.get(state.activeId)?.visits ?? []).slice().sort((a, b) => Number(b.id) - Number(a.id));
 }
 
 function todayDate() {
@@ -170,19 +175,18 @@ function updateVisitsForDate() {
 }
 
 function renderDoctors() {
-  const list = (doctors[state.activeId] || []).slice()
-    .sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
+  const list = profileData.get(state.activeId)?.doctors ?? [];
   const visible = doctorFilter.value === 'favorites' ? list.filter(doctor => doctor.favorite) : list;
   document.getElementById('doctorsList').innerHTML = visible.length ? visible.map(doctor => {
     const avatar = doctor.name.trim().split(/\s+/).slice(0, 2).map(part => part.charAt(0)).join('').toUpperCase();
     return `
       <article class="doctor-card">
-        <button type="button" class="doctor-favorite" data-favorite-id="${esc(doctor.id)}"
+        <button type="button" class="doctor-favorite" data-favorite-id="${esc(doctor.id)}" ${pendingFavorites.has(doctor.id) ? 'disabled' : ''}
           aria-label="Избранное: ${esc(doctor.name)}" aria-pressed="${doctor.favorite ? 'true' : 'false'}"
           title="${doctor.favorite ? 'Убрать из избранного' : 'Добавить в избранное'}">
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20.8 4.9a5.5 5.5 0 0 0-7.8 0L12 6l-1-1.1a5.5 5.5 0 0 0-7.8 7.8L12 21l8.8-8.3a5.5 5.5 0 0 0 0-7.8Z"/></svg>
         </button>
-        <button type="button" class="visit-edit" data-doctor-id="${esc(doctor.id)}"
+        <button type="button" class="visit-edit" data-doctor-id="${esc(doctor.id)}" ${pendingFavorites.has(doctor.id) ? 'disabled' : ''}
           aria-label="Редактировать ${esc(doctor.name)}" title="Редактировать">✎</button>
         <div class="doctor-avatar" aria-hidden="true">${esc(avatar)}</div>
         <div class="doctor-name">${esc(doctor.name)}</div>
@@ -196,62 +200,108 @@ function renderDoctors() {
     names.map(name => `<option value="${esc(name)}"></option>`).join('');
 }
 
-function refresh() {
-  try {
-    state = readProfileState();
-    visits = readVisits();
-    doctors = readDoctors();
-    pageError.textContent = '';
-    document.getElementById('planVisit').disabled = false;
-    document.getElementById('openVisitHistory').disabled = false;
-    document.getElementById('addDoctor').disabled = false;
-    doctorFilter.disabled = false;
-    renderProfiles();
+function renderData() {
+  const ready = profileData.has(state.activeId);
+  document.getElementById('planVisit').disabled = !ready;
+  document.getElementById('openVisitHistory').disabled = !ready;
+  document.getElementById('addDoctor').disabled = !ready;
+  doctorFilter.disabled = !ready;
+  if (ready) {
     renderVisits();
-    if (visitHistoryDialog.open) renderVisitHistory();
     renderDoctors();
-  } catch (error) {
-    console.error('Не удалось загрузить визиты, врачей или профили', error);
-    pageError.textContent = 'Не удалось загрузить данные. Проверьте доступность хранилища браузера.';
-    document.getElementById('planVisit').disabled = true;
-    document.getElementById('openVisitHistory').disabled = true;
-    document.getElementById('addDoctor').disabled = true;
-    doctorFilter.disabled = true;
-    document.getElementById('visitsList').textContent = '';
-    document.getElementById('doctorsList').textContent = '';
-    if (visitHistoryDialog.open) {
-      document.getElementById('visitHistoryList').textContent = 'Не удалось загрузить историю визитов. Проверьте доступность хранилища браузера.';
-    }
+    if (visitHistoryDialog.open) renderVisitHistory();
+  } else {
+    document.getElementById('visitsList').replaceChildren();
+    document.getElementById('doctorsList').replaceChildren();
+    document.getElementById('doctorSuggestions').replaceChildren();
   }
 }
 
-document.querySelector('.profile-panel').addEventListener('click', event => {
-  const button = event.target.closest('[data-profile-id]');
-  if (!button) return;
+async function loadProfile() {
+  loading?.abort();
+  const id = state.activeId;
+  const cached = profileData.has(id);
+  pageError.textContent = '';
+  pageColumns.setAttribute('aria-busy', String(!cached));
+  renderData();
+  if (cached) return;
+
+  const controller = new AbortController();
+  loading = controller;
+  const { signal } = controller;
   try {
-    const latest = readProfileState();
-    const latestVisits = readVisits();
-    const latestDoctors = readDoctors();
-    if (!latest.profiles.some(profile => profile.id === button.dataset.profileId)) {
-      throw new Error('Профиль не найден');
-    }
-    latest.activeId = button.dataset.profileId;
-    localStorage.setItem(PROFILE_STORE_KEY, JSON.stringify(latest));
-    state = latest;
-    visits = latestVisits;
-    doctors = latestDoctors;
+    const [visits, doctors] = await Promise.all([
+      api(`${pathFor(id, 'visits')}?on_date=${todayDate()}`, { signal }),
+      api(pathFor(id, 'doctors'), { signal })
+    ]);
+    if (signal.aborted) return;
+    profileData.set(id, { visits: visits.map(fromVisit), doctors: doctors.map(fromDoctor) });
     pageError.textContent = '';
-    renderProfiles();
-    renderVisits();
-    renderDoctors();
-  } catch (error) {
-    console.error('Не удалось выбрать профиль', error);
-    pageError.textContent = 'Не удалось выбрать профиль. Проверьте доступность хранилища браузера.';
+    renderData();
+  } catch {
+    if (!signal.aborted) pageError.textContent = 'Не удалось загрузить врачей и визиты. Выберите профиль ещё раз или обновите страницу.';
+  } finally {
+    if (!signal.aborted) pageColumns.setAttribute('aria-busy', 'false');
   }
+}
+
+function selectProfile(id) {
+  if (!state?.profiles.some(profile => profile.id === id)) return;
+  if (id === state.activeId && profileData.has(id)) return;
+  state.activeId = id;
+  renderProfiles();
+  loadProfile();
+}
+
+document.querySelector('.profile-panel').addEventListener('click', event => {
+  const id = event.target.closest('[data-profile-id]')?.dataset.profileId;
+  if (!id) return;
+  try { localStorage.setItem(profileKey, JSON.stringify({ ...profilePreferences(), activeId: id })); }
+  catch {}
+  selectProfile(id);
 });
 
+async function saveRecord(profileId, collection, id, payload, record) {
+  const path = pathFor(profileId, collection, id);
+  const result = await api(path, payload === null ? { method: 'DELETE' } : {
+    method: id === null ? 'POST' : 'PUT',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(payload)
+  });
+  const data = profileData.get(profileId);
+  if (id === null) data[collection] = [{ ...record, id: String(result.id) }, ...data[collection]];
+  else if (payload === null) data[collection] = data[collection].filter(item => item.id !== id);
+  else data[collection] = data[collection].map(item => item.id === id ? { ...record, id } : item);
+}
+
+function bindFormDialog(modal, editor, cancelButton) {
+  const cancel = () => { if (!editor.dataset.saving) modal.close(); };
+  document.getElementById(cancelButton).addEventListener('click', cancel);
+  modal.addEventListener('click', event => { if (event.target === modal) cancel(); });
+  modal.addEventListener('cancel', event => { if (editor.dataset.saving) event.preventDefault(); });
+}
+
+async function saveForm(modal, editor, error, action, failure) {
+  if (editor.dataset.saving) return;
+  editor.dataset.saving = 'true';
+  const controls = editor.querySelectorAll('button, input, textarea');
+  controls.forEach(control => { control.disabled = true; });
+  error.textContent = '';
+  try {
+    await action();
+    pageError.textContent = '';
+    renderData();
+    modal.close();
+  } catch {
+    error.textContent = failure;
+  } finally {
+    delete editor.dataset.saving;
+    controls.forEach(control => { control.disabled = false; });
+  }
+}
+
 function openVisit(id = null) {
-  const list = visits[state.activeId] || [];
+  const list = profileData.get(state.activeId)?.visits ?? [];
   const visit = id === null ? null : list.find(item => item.id === id);
   if (id !== null && !visit) {
     pageError.textContent = 'Визит не найден. Обновите страницу.';
@@ -290,18 +340,12 @@ document.getElementById('visitsList').addEventListener('click', event => {
   const button = event.target.closest('[data-visit-id]');
   if (button) openVisit(button.dataset.visitId);
 });
-document.getElementById('visitCancel').addEventListener('click', () => dialog.close());
-dialog.addEventListener('click', event => {
-  if (event.target === dialog) dialog.close();
-});
+bindFormDialog(dialog, form, 'visitCancel');
 dialog.addEventListener('close', () => {
-  refresh();
   if (returnToHistory) {
     returnToHistory = false;
-    if (!document.getElementById('openVisitHistory').disabled) {
-      renderVisitHistory();
-      visitHistoryDialog.showModal();
-    }
+    renderVisitHistory();
+    visitHistoryDialog.showModal();
   }
 });
 
@@ -309,52 +353,26 @@ form.addEventListener('submit', event => {
   event.preventDefault();
   const name = document.getElementById('visitName').value.trim();
   const doctor = document.getElementById('visitDoctor').value.trim();
-  const date = document.getElementById('visitDate').value;
+  const date = document.getElementById('visitDate').value || null;
   const note = document.getElementById('visitNote').value.trim();
   if (!name) {
     visitError.textContent = 'Введите название визита.';
     document.getElementById('visitName').focus();
     return;
   }
-  try {
-    const latestState = readProfileState();
-    const latestVisits = readVisits();
-    if (!latestState.profiles.some(profile => profile.id === editingProfileId)) {
-      throw new Error('Профиль был удалён');
-    }
-    const list = latestVisits[editingProfileId] || (latestVisits[editingProfileId] = []);
-    if (editingId !== null) {
-      const index = list.findIndex(visit => visit.id === editingId);
-      if (index < 0) throw new Error('Визит был удалён');
-      list[index] = { ...list[index], name, doctor, date, note };
-    } else {
-      list.push({ id: `${Date.now()}-${Math.random().toString(36).slice(2)}`, name, doctor, date, note, createdAt: Date.now() });
-    }
-    localStorage.setItem(VISITS_STORE_KEY, JSON.stringify(latestVisits));
-    dialog.close();
-  } catch (error) {
-    console.error('Не удалось сохранить визит', error);
-    visitError.textContent = 'Не удалось сохранить визит. Проверьте профиль и доступность хранилища браузера.';
-  }
+  saveForm(dialog, form, visitError, () => saveRecord(editingProfileId, 'visits', editingId,
+    { title: name, doctor_name: doctor, date, note }, { name, doctor, date, note }),
+    'Не удалось сохранить визит. Попробуйте ещё раз.');
 });
 
 document.getElementById('visitDelete').addEventListener('click', () => {
   if (editingId === null || !confirm('Удалить этот визит?')) return;
-  try {
-    const latestVisits = readVisits();
-    const list = latestVisits[editingProfileId] || [];
-    if (!list.some(visit => visit.id === editingId)) throw new Error('Визит был удалён');
-    latestVisits[editingProfileId] = list.filter(visit => visit.id !== editingId);
-    localStorage.setItem(VISITS_STORE_KEY, JSON.stringify(latestVisits));
-    dialog.close();
-  } catch (error) {
-    console.error('Не удалось удалить визит', error);
-    visitError.textContent = 'Не удалось удалить визит. Проверьте доступность хранилища браузера.';
-  }
+  saveForm(dialog, form, visitError, () => saveRecord(editingProfileId, 'visits', editingId, null),
+    'Не удалось удалить визит. Попробуйте ещё раз.');
 });
 
 function openDoctor(id = null) {
-  const list = doctors[state.activeId] || [];
+  const list = profileData.get(state.activeId)?.doctors ?? [];
   const doctor = id === null ? null : list.find(item => item.id === id);
   if (id !== null && !doctor) {
     pageError.textContent = 'Врач не найден. Обновите страницу.';
@@ -375,41 +393,41 @@ function openDoctor(id = null) {
 
 document.getElementById('addDoctor').addEventListener('click', () => openDoctor());
 doctorFilter.addEventListener('change', renderDoctors);
-document.getElementById('doctorsList').addEventListener('click', event => {
+document.getElementById('doctorsList').addEventListener('click', async event => {
   const favoriteButton = event.target.closest('[data-favorite-id]');
   if (favoriteButton) {
+    const profileId = state.activeId;
+    const id = favoriteButton.dataset.favoriteId;
+    const doctor = profileData.get(profileId).doctors.find(item => item.id === id);
+    if (!doctor || pendingFavorites.has(id)) return;
+    pendingFavorites.add(id);
+    favoriteButton.disabled = true;
+    favoriteButton.closest('.doctor-card').querySelector('.visit-edit').disabled = true;
     try {
-      const latestState = readProfileState();
-      const latestDoctors = readDoctors();
-      if (!latestState.profiles.some(profile => profile.id === state.activeId)) {
-        throw new Error('Профиль был удалён');
+      const updated = { ...doctor, favorite: !doctor.favorite };
+      await saveRecord(profileId, 'doctors', id, toDoctor(updated), updated);
+      if (state.activeId === profileId) pageError.textContent = '';
+    } catch {
+      if (state.activeId === profileId) pageError.textContent = 'Не удалось изменить избранное. Попробуйте ещё раз.';
+    } finally {
+      pendingFavorites.delete(id);
+      if (state.activeId === profileId) {
+        const restoreFocus = document.activeElement === document.body;
+        renderDoctors();
+        if (restoreFocus) {
+          const updatedButton = document.querySelector(`[data-favorite-id="${id}"]`);
+          (updatedButton || doctorFilter).focus();
+        }
       }
-      const doctor = (latestDoctors[state.activeId] || []).find(item => item.id === favoriteButton.dataset.favoriteId);
-      if (!doctor) throw new Error('Врач был удалён');
-      doctor.favorite = !doctor.favorite;
-      localStorage.setItem(DOCTORS_STORE_KEY, JSON.stringify(latestDoctors));
-      doctors = latestDoctors;
-      pageError.textContent = '';
-      renderDoctors();
-      const updatedButton = [...document.querySelectorAll('[data-favorite-id]')]
-        .find(item => item.dataset.favoriteId === favoriteButton.dataset.favoriteId);
-      (updatedButton || doctorFilter).focus();
-    } catch (error) {
-      console.error('Не удалось изменить избранное', error);
-      pageError.textContent = 'Не удалось изменить избранное. Проверьте профиль и доступность хранилища браузера.';
     }
     return;
   }
   const button = event.target.closest('[data-doctor-id]');
   if (button) openDoctor(button.dataset.doctorId);
 });
-document.getElementById('doctorCancel').addEventListener('click', () => doctorDialog.close());
-doctorDialog.addEventListener('click', event => {
-  if (event.target === doctorDialog) doctorDialog.close();
-});
-doctorDialog.addEventListener('close', refresh);
+bindFormDialog(doctorDialog, doctorForm, 'doctorCancel');
 
-document.getElementById('doctorForm').addEventListener('submit', event => {
+doctorForm.addEventListener('submit', event => {
   event.preventDefault();
   const name = document.getElementById('doctorName').value.trim();
   const specialty = document.getElementById('doctorSpecialty').value.trim();
@@ -420,56 +438,50 @@ document.getElementById('doctorForm').addEventListener('submit', event => {
     document.getElementById('doctorName').focus();
     return;
   }
-  try {
-    const latestState = readProfileState();
-    const latestDoctors = readDoctors();
-    if (!latestState.profiles.some(profile => profile.id === editingDoctorProfileId)) {
-      throw new Error('Профиль был удалён');
-    }
-    const list = latestDoctors[editingDoctorProfileId] || (latestDoctors[editingDoctorProfileId] = []);
-    if (editingDoctorId !== null) {
-      const index = list.findIndex(doctor => doctor.id === editingDoctorId);
-      if (index < 0) throw new Error('Врач был удалён');
-      list[index] = { ...list[index], name, specialty, workplace, contacts };
-    } else {
-      list.push({ id: `${Date.now()}-${Math.random().toString(36).slice(2)}`, name, specialty, workplace, contacts, createdAt: Date.now() });
-    }
-    localStorage.setItem(DOCTORS_STORE_KEY, JSON.stringify(latestDoctors));
-    doctorDialog.close();
-  } catch (error) {
-    console.error('Не удалось сохранить врача', error);
-    doctorError.textContent = 'Не удалось сохранить врача. Проверьте профиль и доступность хранилища браузера.';
-  }
+  const previous = profileData.get(editingDoctorProfileId).doctors.find(item => item.id === editingDoctorId);
+  const record = { name, specialty, workplace, contacts, favorite: previous?.favorite ?? false };
+  saveForm(doctorDialog, doctorForm, doctorError,
+    () => saveRecord(editingDoctorProfileId, 'doctors', editingDoctorId, toDoctor(record), record),
+    'Не удалось сохранить врача. Попробуйте ещё раз.');
 });
 
 document.getElementById('doctorDelete').addEventListener('click', () => {
   if (editingDoctorId === null || !confirm('Удалить этого врача? Существующие визиты не изменятся.')) return;
-  try {
-    const latestDoctors = readDoctors();
-    const list = latestDoctors[editingDoctorProfileId] || [];
-    if (!list.some(doctor => doctor.id === editingDoctorId)) throw new Error('Врач был удалён');
-    latestDoctors[editingDoctorProfileId] = list.filter(doctor => doctor.id !== editingDoctorId);
-    localStorage.setItem(DOCTORS_STORE_KEY, JSON.stringify(latestDoctors));
-    doctorDialog.close();
-  } catch (error) {
-    console.error('Не удалось удалить врача', error);
-    doctorError.textContent = 'Не удалось удалить врача. Проверьте доступность хранилища браузера.';
-  }
+  saveForm(doctorDialog, doctorForm, doctorError,
+    () => saveRecord(editingDoctorProfileId, 'doctors', editingDoctorId, null),
+    'Не удалось удалить врача. Попробуйте ещё раз.');
 });
 
 window.addEventListener('storage', event => {
-  if (!dialog.open && !doctorDialog.open &&
-      (event.key === PROFILE_STORE_KEY || event.key === VISITS_STORE_KEY || event.key === DOCTORS_STORE_KEY || event.key === null)) {
-    refresh();
+  if (event.key === profileKey && !dialog.open && !doctorDialog.open && !visitHistoryDialog.open) {
+    selectProfile(profilePreferences().activeId);
   }
 });
-window.addEventListener('pageshow', () => {
-  if (!dialog.open && !doctorDialog.open) refresh();
-  updateVisitsForDate();
+window.addEventListener('pageshow', event => {
+  if (event.persisted) location.reload();
 });
 document.addEventListener('visibilitychange', () => {
   if (document.visibilityState === 'visible') updateVisitsForDate();
 });
 
-refresh();
-updateVisitsForDate();
+function start() {
+  try {
+    const session = JSON.parse(document.getElementById('browserSession').textContent);
+    if (!session.patients.length) {
+      pageError.textContent = 'У аккаунта пока нет профиля пациента.';
+      return;
+    }
+    profileKey = `medspace-data-v2:${session.user_id}`;
+    const profiles = session.patients.map(profileFromPatient);
+    const selected = profilePreferences().activeId;
+    const profile = profiles.find(item => item.id === selected)
+      ?? profiles.find(item => item.isSelf) ?? profiles[0];
+    state = { profiles, activeId: null };
+    selectProfile(profile.id);
+    updateVisitsForDate();
+  } catch {
+    pageError.textContent = 'Не удалось загрузить профили. Обновите страницу.';
+  }
+}
+
+start();

@@ -23,6 +23,7 @@ START_PAGE = Path(__file__).resolve().parents[1] / "frotended" / "start.html"
 DASHBOARD_PAGE = START_PAGE.with_name("main page.html")
 ANALYSES_PAGE = START_PAGE.with_name("analyses.html")
 MEDICATIONS_PAGE = START_PAGE.with_name("pills.html")
+DOCTORS_PAGE = START_PAGE.with_name("doctors.html")
 
 
 @app.get("/", include_in_schema=False)
@@ -261,6 +262,17 @@ def analyses_page(request: Request):
 @app.get("/app/medications", include_in_schema=False)
 def medications_page(request: Request):
     return authenticated_page(request, MEDICATIONS_PAGE, include_session=True)
+
+
+@app.get("/app/doctors", include_in_schema=False)
+def doctors_page(request: Request):
+    return authenticated_page(request, DOCTORS_PAGE, include_session=True)
+
+
+@app.get("/assets/visits.js", include_in_schema=False)
+def visits_script():
+    return FileResponse(DOCTORS_PAGE.with_name("visits.js"), media_type="text/javascript",
+                        headers={"Cache-Control": "no-cache"})
 
 
 @app.get("/auth/me")

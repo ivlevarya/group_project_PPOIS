@@ -6,7 +6,8 @@
   <title>MedSpace — Врачи и визиты</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Gentium+Book+Plus:wght@700&family=Montserrat:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Gentium+Book+Plus:wght@700&family=Montserrat:wght@400;500;600;700;800&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
+  <script src="/assets/visits.js" defer></script>
   <style>
     :root {
       --bg-main: #C5CDE7;
@@ -636,7 +637,7 @@
   </div>
   <aside class="sidebar" aria-label="Навигация">
     <div class="sidebar-top">
-      <a class="brand-row" href="main page.html" title="MedSpace">
+      <a class="brand-row" href="/app" title="MedSpace">
         <div class="brand-icon">
           <svg width="26" height="26" viewBox="0 0 24 24" fill="#1B2541">
             <path d="M12 21.35l-1.45-1.32C5.4 15.36 2 12.28 2 8.5 2 5.42 4.42 3 7.5 3c1.74 0 3.41.81 4.5 2.09C13.09 3.81 14.76 3 16.5 3 19.58 3 22 5.42 22 8.5c0 3.78-3.4 6.86-8.55 11.54L12 21.35z"/>
@@ -650,7 +651,7 @@
       </a>
 
       <nav class="nav-group">
-        <a class="nav-btn" href="main page.html" aria-label="Главная">
+        <a class="nav-btn" href="/app" aria-label="Главная">
           <span class="nav-icon-wrap">
             <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
               <rect x="3" y="3" width="7" height="7" rx="1"/>
@@ -662,7 +663,7 @@
           <span class="nav-label">Главная</span>
         </a>
 
-        <a class="nav-btn" href="pills.html" aria-label="Лекарства">
+        <a class="nav-btn" href="/app/medications" aria-label="Лекарства">
           <span class="nav-icon-wrap">
             <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
               <path d="M10.5 20.5L3.5 13.5a4.95 4.95 0 1 1 7-7l7 7a4.95 4.95 0 1 1-7 7z"/>
@@ -672,7 +673,7 @@
           <span class="nav-label">Лекарства</span>
         </a>
 
-        <a class="nav-btn" href="analyses.html" aria-label="Анализы">
+        <a class="nav-btn" href="/app/analyses" aria-label="Анализы">
           <span class="nav-icon-wrap">
             <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
               <path d="M9 3h6"/>
@@ -682,7 +683,7 @@
           <span class="nav-label">Анализы</span>
         </a>
 
-        <a class="nav-btn active" href="doctors.html" aria-current="page" aria-label="Врачи и визиты">
+        <a class="nav-btn active" href="/app/doctors" aria-current="page" aria-label="Врачи и визиты">
           <span class="nav-icon-wrap">
             <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
               <path d="M4.8 2.3A.3.3 0 1 0 5 2H4a2 2 0 0 0-2 2v5a6 6 0 0 0 6 6v0a6 6 0 0 0 6-6V4a2 2 0 0 0-2-2h-1a.2.2 0 1 0 .3.3"/>
@@ -721,22 +722,22 @@
         <h2 class="section-title" id="visitsTitle">Планирование визитов</h2>
         <div class="visits-list" id="visitsList"></div>
         <div class="visits-actions">
-          <button type="button" class="visit-plan visit-history-button" id="openVisitHistory">История визитов</button>
-          <button type="button" class="visit-plan" id="planVisit">+ Запланировать</button>
+          <button type="button" class="visit-plan visit-history-button" id="openVisitHistory" disabled>История визитов</button>
+          <button type="button" class="visit-plan" id="planVisit" disabled>+ Запланировать</button>
         </div>
       </section>
       <section class="doctors-section" aria-labelledby="doctorsTitle">
         <div class="doctors-header">
           <h2 class="section-title" id="doctorsTitle">Мои врачи</h2>
           <label class="doctor-filter" for="doctorFilter">Показать:
-            <select id="doctorFilter">
+            <select id="doctorFilter" disabled>
               <option value="all">Все</option>
               <option value="favorites">Понравившиеся</option>
             </select>
           </label>
         </div>
         <div class="doctors-list" id="doctorsList"></div>
-        <button type="button" class="visit-plan" id="addDoctor">+ Добавить врача</button>
+        <button type="button" class="visit-plan" id="addDoctor" disabled>+ Добавить врача</button>
       </section>
     </div>
   </main>
@@ -807,6 +808,6 @@
       </div>
     </form>
   </dialog>
-  <script src="visits.js"></script>
+  <script type="application/json" id="browserSession">__MEDSPACE_BROWSER_SESSION__</script>
 </body>
 </html>
