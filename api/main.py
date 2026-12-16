@@ -20,6 +20,7 @@ app = FastAPI(title="MedSpase", version="0.1.0")
 START_PAGE = Path(__file__).resolve().parents[1] / "frotended" / "start.html"
 DASHBOARD_PAGE = START_PAGE.with_name("main page.html")
 ANALYSES_PAGE = START_PAGE.with_name("analyses.html")
+MEDICATIONS_PAGE = START_PAGE.with_name("pills.html")
 
 
 @app.get("/", include_in_schema=False)
@@ -242,6 +243,11 @@ def dashboard(request: Request):
 @app.get("/app/analyses", include_in_schema=False)
 def analyses_page(request: Request):
     return authenticated_page(request, ANALYSES_PAGE)
+
+
+@app.get("/app/medications", include_in_schema=False)
+def medications_page(request: Request):
+    return authenticated_page(request, MEDICATIONS_PAGE)
 
 
 @app.get("/auth/me")

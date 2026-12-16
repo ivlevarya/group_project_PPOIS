@@ -1048,6 +1048,49 @@
       scrollbar-width: thin;
       scrollbar-color: #C5CDE7 transparent;
     }
+    #medDashboard[hidden], .profile-panel[hidden], .course-dates[hidden] { display: none; }
+    .med-status { color: var(--text-muted); font-size: 14px; min-height: 1.5em; margin-top: 8px; }
+    .btn-add:disabled, .btn-history:disabled, .btn:disabled { opacity: 0.65; cursor: default; }
+    .logout-btn { margin-top: 8px; }
+
+    @media (max-width: 900px) {
+      body { padding: 16px; }
+      .sidebar, .sidebar:hover, .sidebar:focus-within {
+        position: static;
+        width: 100%;
+        height: auto;
+        margin-bottom: 16px;
+        flex-direction: row;
+        align-items: center;
+        gap: 12px;
+        padding: 10px 14px;
+        contain: none;
+        overflow-x: auto;
+      }
+      .sidebar-top, .nav-group, .sidebar-bottom { flex-direction: row; align-items: center; gap: 10px; }
+      .nav-btn, .settings-btn { width: 44px; }
+      .nav-label, .brand-text, .settings-arrow { display: none; }
+      .sidebar-bottom { display: flex; border: 0; padding: 0; }
+      .logout-btn { margin-top: 0; }
+      .dashboard-grid { grid-template-columns: minmax(0, 1fr); }
+      .right-sticky { position: static; }
+      .profile-panel, .profile-panel:hover, .profile-panel:focus-within {
+        position: static;
+        width: 100%;
+        margin-bottom: 16px;
+        contain: none;
+      }
+      .pp-full { display: none; }
+      .pp-mini, .profile-panel:hover .pp-mini, .profile-panel:focus-within .pp-mini {
+        position: static;
+        width: 100%;
+        flex-direction: row;
+        padding: 10px 14px;
+        overflow-x: auto;
+        opacity: 1;
+        pointer-events: auto;
+      }
+    }
   </style>
 </head>
 <body>
@@ -1064,7 +1107,7 @@
   <!-- LEFT SIDEBAR -->
     <aside class="sidebar" aria-label="Навигация">
     <div class="sidebar-top">
-      <a class="brand-row" href="main page.html" title="MedSpace">
+      <a class="brand-row" href="/app" title="MedSpace">
         <div class="brand-icon">
           <svg width="26" height="26" viewBox="0 0 24 24" fill="#1B2541">
             <path d="M12 21.35l-1.45-1.32C5.4 15.36 2 12.28 2 8.5 2 5.42 4.42 3 7.5 3c1.74 0 3.41.81 4.5 2.09C13.09 3.81 14.76 3 16.5 3 19.58 3 22 5.42 22 8.5c0 3.78-3.4 6.86-8.55 11.54L12 21.35z"/>
@@ -1078,7 +1121,7 @@
       </a>
 
       <nav class="nav-group">
-        <a class="nav-btn" href="main page.html">
+        <a class="nav-btn" href="/app" aria-label="Главная">
           <span class="nav-icon-wrap">
             <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
               <rect x="3" y="3" width="7" height="7" rx="1"/>
@@ -1090,7 +1133,7 @@
           <span class="nav-label">Главная</span>
         </a>
 
-        <a class="nav-btn active" href="pills.html" aria-current="page">
+        <a class="nav-btn active" href="/app/medications" aria-label="Лекарства" aria-current="page">
           <span class="nav-icon-wrap">
             <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
               <path d="M10.5 20.5L3.5 13.5a4.95 4.95 0 1 1 7-7l7 7a4.95 4.95 0 1 1-7 7z"/>
@@ -1100,7 +1143,7 @@
           <span class="nav-label">Лекарства</span>
         </a>
 
-        <a class="nav-btn" href="#">
+        <a class="nav-btn" href="/app/analyses" aria-label="Анализы">
           <span class="nav-icon-wrap">
             <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
               <path d="M9 3h6"/>
@@ -1110,7 +1153,7 @@
           <span class="nav-label">Анализы</span>
         </a>
 
-        <a class="nav-btn" href="#">
+        <a class="nav-btn" href="#" aria-label="Врачи и визиты">
           <span class="nav-icon-wrap">
             <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
               <path d="M4.8 2.3A.3.3 0 1 0 5 2H4a2 2 0 0 0-2 2v5a6 6 0 0 0 6 6v0a6 6 0 0 0 6-6V4a2 2 0 0 0-2-2h-1a.2.2 0 1 0 .3.3"/>
@@ -1124,7 +1167,7 @@
     </div>
 
     <div class="sidebar-bottom">
-      <button class="settings-btn">
+      <button class="settings-btn" aria-label="Настройки">
         <div class="settings-left">
           <span class="nav-icon-wrap">
             <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
@@ -1136,7 +1179,21 @@
         </div>
         <span class="settings-arrow">&#8250;</span>
       </button>
+      <button type="button" class="nav-btn logout-btn" id="logoutButton" aria-label="Выйти" title="Выйти">
+        <span class="nav-icon-wrap" aria-hidden="true">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <path d="M10 17l5-5-5-5m5 5H3m12-8h4a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-4"/>
+          </svg>
+        </span>
+        <span class="nav-label">Выйти</span>
+      </button>
     </div>
+  </aside>
+
+  <!-- PROFILE PANEL (select only, no add) -->
+  <aside class="profile-panel" aria-label="Профили" hidden>
+    <div class="pp-mini" id="ppMini"></div>
+    <div class="pp-full" id="ppFull"></div>
   </aside>
 
   <!-- MAIN CONTENT -->
@@ -1144,9 +1201,10 @@
     <header class="page-header">
       <h1 class="hero-title">Принимайте лекарства вовремя.</h1>
       <p class="hero-sub">Нажмите на карандаш, чтобы редактировать информацию о лекарстве.</p>
+      <p class="med-status" id="medStatus" role="status">Загрузка профилей…</p>
     </header>
 
-    <div class="dashboard-grid">
+    <div class="dashboard-grid" id="medDashboard" hidden>
       <div class="left-column">
         <h2 class="section-title">Текущие препараты</h2>
         <div class="meds-list" id="medsList">
@@ -1156,7 +1214,7 @@
 
       <div class="right-column">
        <div class="right-sticky">
-        <button type="button" class="btn-add" id="btnAddMed">
+        <button type="button" class="btn-add" id="btnAddMed" disabled>
           <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
             <path d="M12 5v14M5 12h14"/>
           </svg>
@@ -1171,20 +1229,14 @@
           </div>
         </div>
 
-        <button type="button" class="btn-history" id="btnHistory">История препаратов</button>
+        <button type="button" class="btn-history" id="btnHistory" disabled>История препаратов</button>
        </div>
       </div>
     </div>
   </div>
 
-  <!-- PROFILE PANEL (select only, no add) -->
-  <aside class="profile-panel" aria-label="Профили">
-    <div class="pp-mini" id="ppMini"></div>
-    <div class="pp-full" id="ppFull"></div>
-  </aside>
-
   <!-- ADD / EDIT DIALOG -->
-  <dialog class="med-dialog" id="medDialog">
+  <dialog class="med-dialog" id="medDialog" aria-labelledby="medDialogTitle">
     <h2 id="medDialogTitle">Редактировать препарат</h2>
     <form id="medForm">
       <div class="form-group">
@@ -1244,85 +1296,78 @@
   </dialog>
 
   <script>
-    const STORE_KEY = 'medspace-data-v1';
-
-    const DEFAULT_STATE = {
-      activeId: 'p1',
-      profiles: [
-        { id: 'p1', last: 'Егорченкова', first: 'Анастасия', middle: 'Дмитриевна', age: 43, height: 168, weight: 61 },
-        { id: 'p2', last: 'Егорченков', first: 'Сергей', middle: '', age: null, height: null, weight: null },
-        { id: 'p3', last: 'Егорченкова', first: 'Кира', middle: '', age: null, height: null, weight: null },
-        { id: 'p4', last: 'Егорченков', first: 'Мирослав', middle: '', age: null, height: null, weight: null }
-      ],
-      entries: {},
-      meds: {},
-      monthFilter: null,
-      customMetrics: []
+    const foodCodes = {
+      'Натощак': 'fasting',
+      'До еды': 'before_meal',
+      'Во время еды': 'with_meal',
+      'После еды': 'after_meal',
+      'Независимо от приема пищи': 'independent'
     };
+    const state = { activeId: null, profiles: [], meds: new Map() };
+    const medStatus = document.getElementById('medStatus');
+    const addButton = document.getElementById('btnAddMed');
+    const historyButton = document.getElementById('btnHistory');
+    let storeKey;
+    let loading;
+    let displayedDate;
 
-    function loadState() {
+    async function api(path, options = {}) {
+      const response = await fetch(path, { cache: 'no-store', ...options });
+      if (response.status === 401) location.replace('/#login');
+      if (!response.ok) throw new Error('Medication request failed');
+      return response.status === 204 ? null : response.json();
+    }
+
+    function preferences() {
+      try { return JSON.parse(localStorage.getItem(storeKey)) || {}; }
+      catch { return {}; }
+    }
+
+    function profileFromPatient(patient) {
+      const [first = '', ...last] = patient.name.trim().split(/\s+/);
+      return {
+        id: `patient-${patient.id}`, patientId: patient.id, isSelf: patient.is_self,
+        first: patient.first_name ?? first, last: patient.last_name ?? last.join(' '),
+        middle: patient.middle_name ?? '', age: patient.age,
+        height: patient.height_cm, weight: patient.weight_kg
+      };
+    }
+
+    function medicationPath(patientId) {
+      return `/patients/${patientId}/medications`;
+    }
+
+    function fromApi(card) {
+      return {
+        id: String(card.id), name: card.name, times: card.intake_times,
+        period: card.end_date ? 'course' : 'daily', dateFrom: card.start_date, dateTo: card.end_date,
+        food: Object.keys(foodCodes).find(label => foodCodes[label] === card.meal_relation),
+        note: card.notes
+      };
+    }
+
+    async function loadMedications() {
+      loading?.abort();
+      const profile = activeProfile();
+      if (state.meds.has(profile.id)) {
+        medStatus.textContent = '';
+        renderAll();
+        return;
+      }
+
+      medStatus.textContent = 'Загрузка лекарств…';
+      renderAll();
+      const controller = new AbortController();
+      loading = controller;
+      const { signal } = controller;
       try {
-        const saved = JSON.parse(localStorage.getItem(STORE_KEY));
-        if (saved && Array.isArray(saved.profiles) && saved.profiles.length) {
-          if (!saved.meds) saved.meds = {};
-          return saved;
-        }
-      } catch (e) {}
-      return JSON.parse(JSON.stringify(DEFAULT_STATE));
-    }
-
-    function saveState() {
-      try { localStorage.setItem(STORE_KEY, JSON.stringify(state)); } catch (e) {}
-    }
-
-    const state = loadState();
-
-    // Seed demo meds if none exist for active profile
-    function ensureDemoMeds() {
-      const id = state.activeId;
-      if (!state.meds[id] || !state.meds[id].length) {
-        const today = new Date();
-        const from = formatDate(today);
-        const toDate = new Date(today);
-        toDate.setMonth(toDate.getMonth() + 1);
-        const to = formatDate(toDate);
-
-        state.meds[id] = [
-          {
-            id: 'm1',
-            name: 'Экватор',
-            times: ['10:00'],
-            period: 'daily',
-            dateFrom: null,
-            dateTo: null,
-            food: 'Независимо от приема пищи',
-            note: '',
-            createdAt: Date.now()
-          },
-          {
-            id: 'm2',
-            name: 'Omega-3',
-            times: ['10:00', '20:00'],
-            period: 'course',
-            dateFrom: from,
-            dateTo: to,
-            food: 'Во время еды',
-            note: '',
-            createdAt: Date.now() - 1000
-          },
-          {
-            id: 'm3',
-            name: 'Эутирокс',
-            times: ['10:00'],
-            period: 'course',
-            dateFrom: from,
-            dateTo: to,
-            food: 'Натощак',
-            note: 'За 30 минут до завтрака',
-            createdAt: Date.now() - 2000
-          }
-        ];
-        saveState();
+        const cards = await api(medicationPath(profile.patientId), { signal });
+        if (signal.aborted) return;
+        state.meds.set(profile.id, cards.map(fromApi));
+        medStatus.textContent = '';
+        renderAll();
+      } catch {
+        if (!signal.aborted) medStatus.textContent = 'Не удалось загрузить лекарства. Обновите страницу.';
       }
     }
 
@@ -1352,16 +1397,11 @@
     }
 
     function activeMeds() {
-      return state.meds[state.activeId] || [];
+      return state.meds.get(state.activeId) ?? [];
     }
 
     function isMedActiveToday(med) {
-      if (med.period === 'daily') return true;
-      const today = formatDate(new Date());
-      if (med.dateFrom && med.dateTo) {
-        return today >= med.dateFrom && today <= med.dateTo;
-      }
-      return true;
+      return med.dateFrom <= displayedDate && (!med.dateTo || displayedDate <= med.dateTo);
     }
 
     /* ---------- Profiles (select only) ---------- */
@@ -1370,11 +1410,12 @@
     const stat = v => (v === null || v === '' || v === undefined) ? '—' : String(v);
 
     function selectProfile(id) {
+      if (state.activeId === id && state.meds.has(id)) return;
       state.activeId = id;
-      saveState();
-      ensureDemoMeds();
+      try { localStorage.setItem(storeKey, JSON.stringify({ ...preferences(), activeId: id })); }
+      catch {}
       renderProfiles();
-      renderAll();
+      loadMedications();
     }
 
     function renderProfiles() {
@@ -1419,7 +1460,7 @@
     /* ---------- Meds list ---------- */
     function renderMeds() {
       const list = document.getElementById('medsList');
-      const meds = activeMeds().slice().sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
+      const meds = activeMeds();
 
       if (!meds.length) {
         list.innerHTML = `<div class="med-empty">Пока нет добавленных препаратов.<br>Нажмите «Добавить препарат», чтобы начать.</div>`;
@@ -1455,6 +1496,7 @@
 
     function renderToday() {
       const list = document.getElementById('todayList');
+      displayedDate = formatDate(new Date());
       const meds = activeMeds().filter(isMedActiveToday);
       const items = [];
 
@@ -1495,9 +1537,23 @@
     }
 
     function renderAll() {
+      const ready = state.meds.has(state.activeId);
+      addButton.disabled = historyButton.disabled = !ready;
+      if (!ready) {
+        document.getElementById('medsList').replaceChildren();
+        document.getElementById('todayList').replaceChildren();
+        return;
+      }
       renderMeds();
       renderToday();
     }
+
+    function updateToday() {
+      if (state.meds.has(state.activeId) && displayedDate !== formatDate(new Date())) renderToday();
+    }
+
+    document.addEventListener('visibilitychange', updateToday);
+    setInterval(updateToday, 30_000);
 
     /* ---------- Dialog state ---------- */
     let editingId = null;
@@ -1533,7 +1589,7 @@
       editingId = id;
       formPeriod = med.period || 'daily';
       formFood = med.food || '';
-      formTimes = (med.times && med.times.length) ? [...med.times] : ['10:00'];
+      formTimes = med.times.length ? [...med.times] : [''];
       document.getElementById('medDialogTitle').textContent = 'Редактировать препарат';
       document.getElementById('medName').value = med.name || '';
       document.getElementById('medNote').value = med.note || '';
@@ -1572,7 +1628,7 @@
 
       row.querySelectorAll('input[type="time"]').forEach(inp => {
         inp.addEventListener('change', () => {
-          formTimes[+inp.dataset.idx] = inp.value || '00:00';
+          formTimes[+inp.dataset.idx] = inp.value;
         });
       });
       row.querySelectorAll('.remove-time').forEach(btn => {
@@ -1606,6 +1662,7 @@
 
     form.addEventListener('submit', ev => {
       ev.preventDefault();
+      if (form.dataset.saving) return;
       const name = document.getElementById('medName').value.trim();
       const note = document.getElementById('medNote').value.trim();
       const dateFrom = document.getElementById('dateFrom').value || null;
@@ -1620,6 +1677,10 @@
         err.textContent = 'Укажите хотя бы одно время приёма';
         return;
       }
+      if (new Set(formTimes).size !== formTimes.length) {
+        err.textContent = 'Укажите разные значения времени приёма.';
+        return;
+      }
       if (formPeriod === 'course' && (!dateFrom || !dateTo)) {
         err.textContent = 'Укажите даты курса';
         return;
@@ -1629,58 +1690,79 @@
         return;
       }
 
+      const profile = activeProfile();
+      const id = editingId;
+      const path = medicationPath(profile.patientId);
       const payload = {
         name,
-        times: formTimes.slice().sort(),
-        period: formPeriod,
-        dateFrom: formPeriod === 'course' ? dateFrom : null,
-        dateTo: formPeriod === 'course' ? dateTo : null,
-        food: formFood,
-        note
+        intake_times: formTimes.slice().sort(),
+        start_date: formPeriod === 'course' ? dateFrom : id ? null : formatDate(new Date()),
+        end_date: formPeriod === 'course' ? dateTo : null,
+        meal_relation: foodCodes[formFood] ?? 'independent',
+        notes: note
       };
 
-      const list = state.meds[state.activeId] || (state.meds[state.activeId] = []);
-
-      if (editingId) {
-        const idx = list.findIndex(m => m.id === editingId);
-        if (idx >= 0) {
-          list[idx] = { ...list[idx], ...payload };
-        }
-      } else {
-        list.push({
-          id: 'm' + Date.now(),
-          ...payload,
-          createdAt: Date.now()
+      saveMedication(async () => {
+        const result = await api(id ? `${path}/${id}` : path, {
+          method: id ? 'PUT' : 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(payload)
         });
-      }
-
-      saveState();
-      dialog.close();
-      renderAll();
+        const saved = fromApi(result);
+        const meds = state.meds.get(profile.id);
+        state.meds.set(profile.id, id ? meds.map(med => med.id === id ? saved : med) : [saved, ...meds]);
+      }, 'Не удалось сохранить препарат.');
     });
 
-    document.getElementById('medCancel').onclick = () => dialog.close();
+    async function saveMedication(change, failureMessage) {
+      if (form.dataset.saving) return;
+      form.dataset.saving = 'true';
+      const fields = form.querySelectorAll('button, input');
+      fields.forEach(field => { field.disabled = true; });
+      const error = document.getElementById('medError');
+      error.textContent = '';
+      try {
+        await change();
+        dialog.close();
+        renderAll();
+      } catch {
+        error.textContent = failureMessage;
+      } finally {
+        delete form.dataset.saving;
+        fields.forEach(field => { field.disabled = false; });
+      }
+    }
+
+    function cancelEdit() {
+      if (!form.dataset.saving) dialog.close();
+    }
+
+    document.getElementById('medCancel').onclick = cancelEdit;
     document.getElementById('medDelete').onclick = () => {
-      if (!editingId) return;
-      if (!confirm('Удалить этот препарат?')) return;
-      state.meds[state.activeId] = activeMeds().filter(m => m.id !== editingId);
-      saveState();
-      dialog.close();
-      renderAll();
+      const id = editingId;
+      if (!id || form.dataset.saving || !confirm('Удалить этот препарат?')) return;
+      const profile = activeProfile();
+      saveMedication(async () => {
+        await api(`${medicationPath(profile.patientId)}/${id}`, { method: 'DELETE' });
+        state.meds.set(profile.id, state.meds.get(profile.id).filter(med => med.id !== id));
+      }, 'Не удалось удалить препарат.');
     };
 
-    dialog.addEventListener('click', ev => {
-      if (ev.target === dialog) dialog.close();
+    dialog.addEventListener('cancel', event => {
+      if (form.dataset.saving) event.preventDefault();
+    });
+    dialog.addEventListener('click', event => {
+      if (event.target === dialog) cancelEdit();
     });
 
-    document.getElementById('btnAddMed').onclick = openAdd;
+    addButton.onclick = openAdd;
 
     /* ---------- History ---------- */
     const historyDialog = document.getElementById('historyDialog');
 
     function openHistory() {
       const list = document.getElementById('historyList');
-      const meds = activeMeds().slice().sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
+      const meds = activeMeds();
 
       if (!meds.length) {
         list.innerHTML = `<div class="history-empty">История пуста</div>`;
@@ -1701,9 +1783,44 @@
     });
 
     /* ---------- Start ---------- */
-    ensureDemoMeds();
-    renderProfiles();
-    renderAll();
+    async function start() {
+      try {
+        const { user_id, patients } = await api('/auth/session');
+        if (!patients.length) {
+          medStatus.textContent = 'У аккаунта пока нет профиля пациента.';
+          return;
+        }
+        storeKey = `medspace-data-v2:${user_id}`;
+        state.profiles = patients.map(profileFromPatient);
+        const selected = preferences().activeId;
+        const profile = state.profiles.find(item => item.id === selected)
+          ?? state.profiles.find(item => item.isSelf) ?? state.profiles[0];
+        state.activeId = profile.id;
+        document.querySelector('.profile-panel').hidden = false;
+        document.getElementById('medDashboard').hidden = false;
+        renderProfiles();
+        await loadMedications();
+      } catch {
+        medStatus.textContent = 'Не удалось загрузить профили. Обновите страницу.';
+      }
+    }
+
+    const logoutButton = document.getElementById('logoutButton');
+    logoutButton.addEventListener('click', async () => {
+      logoutButton.disabled = true;
+      try {
+        await api('/auth/logout', { method: 'POST' });
+        location.replace('/#login');
+      } catch {
+        medStatus.textContent = 'Не удалось выйти. Попробуйте ещё раз.';
+        logoutButton.disabled = false;
+      }
+    });
+
+    window.addEventListener('pageshow', event => {
+      if (event.persisted) location.reload();
+    });
+    start();
   </script>
 </body>
 </html>

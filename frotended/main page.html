@@ -1224,7 +1224,7 @@
           <span class="nav-label">Главная</span>
         </button>
 
-        <button class="nav-btn">
+        <a class="nav-btn" href="/app/medications" aria-label="Лекарства">
           <span class="nav-icon-wrap">
             <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
               <path d="M10.5 20.5L3.5 13.5a4.95 4.95 0 1 1 7-7l7 7a4.95 4.95 0 1 1-7 7z"/>
@@ -1232,7 +1232,7 @@
             </svg>
           </span>
           <span class="nav-label">Лекарства</span>
-        </button>
+        </a>
 
         <a class="nav-btn" href="/app/analyses" aria-label="Анализы">
           <span class="nav-icon-wrap">
@@ -1356,7 +1356,7 @@
           </div>
           <div>
             <div class="stat-label">Лекарства на сегодня</div>
-            <div class="stat-value">3</div>
+            <div class="stat-value" id="todayMedicationCount" aria-live="polite">—</div>
           </div>
         </div>
 
@@ -1574,6 +1574,43 @@
       if (!response.ok) throw new Error('Dashboard request failed');
       return response.status === 204 ? null : response.json();
     }
+
+    const medicationCount = document.getElementById('todayMedicationCount');
+    const dailyMedicationCounts = new Map();
+    let medicationCountRequest;
+    let medicationCountDate;
+
+    async function loadMedicationCount() {
+      const patientId = activeProfile().patientId;
+      const date = dateKey(new Date());
+      medicationCountDate = date;
+      medicationCountRequest?.abort();
+      const cached = dailyMedicationCounts.get(patientId);
+      medicationCount.textContent = cached?.date === date ? cached.count : '—';
+      medicationCount.removeAttribute('title');
+      if (!patientId || (cached?.date === date && Date.now() - cached.loadedAt < 30_000)) return;
+
+      const controller = new AbortController();
+      medicationCountRequest = controller;
+      const { signal } = controller;
+      try {
+        const medications = await dashboardApi(
+          `/patients/${patientId}/medications?on_date=${date}`, { signal }
+        );
+        if (signal.aborted) return;
+        dailyMedicationCounts.set(patientId, { date, count: medications.length, loadedAt: Date.now() });
+        medicationCount.textContent = medications.length;
+      } catch {
+        if (!signal.aborted) medicationCount.title = 'Не удалось обновить список лекарств.';
+      }
+    }
+
+    function updateMedicationCountDate() {
+      if (state && medicationCountDate !== dateKey(new Date())) loadMedicationCount();
+    }
+
+    document.addEventListener('visibilitychange', updateMedicationCountDate);
+    setInterval(updateMedicationCountDate, 30_000);
 
     function monthGridDates() {
       const offset = (view.getDay() + 6) % 7;
@@ -1969,6 +2006,7 @@
       saveState();
       renderProfiles();
       loadMeasurements();
+      loadMedicationCount();
     }
 
     function renderProfiles() {
@@ -2048,6 +2086,7 @@
         openMetric = null;
         renderProfiles();
         loadMeasurements();
+        loadMedicationCount();
       } catch {
         profileError.textContent = failureMessage;
       } finally {
@@ -2205,6 +2244,7 @@
         document.querySelector('.main-container').hidden = false;
         document.querySelector('.profile-panel').hidden = false;
         dashboardStatus.textContent = '';
+        loadMedicationCount();
         await loadMeasurements();
       } catch {
         dashboardStatus.textContent = 'Не удалось загрузить профили. Обновите страницу.';
