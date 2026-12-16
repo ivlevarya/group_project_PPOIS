@@ -29,7 +29,7 @@ SETTINGS_PAGE = START_PAGE.with_name("settings.html")
 
 @app.get("/", include_in_schema=False)
 def start_page():
-    return FileResponse(START_PAGE)
+    return FileResponse(START_PAGE, headers={"Cache-Control": "no-store"})
 
 
 @app.get("/health", tags=["System"])

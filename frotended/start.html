@@ -6,7 +6,7 @@
   <title>MedSpace — Порядок в здоровье — порядок в жизни!</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Manrope:wght@600;700&family=Montserrat:ital,wght@0,400;0,500;0,600;0,700;0,800;1,500&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Manrope:wght@600;700&family=Montserrat:ital,wght@0,400;0,500;0,600;0,700;0,800;1,500&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
   <style>
     * { margin: 0; padding: 0; box-sizing: border-box; }
 
@@ -267,7 +267,10 @@
       box-shadow: 0 20px 60px rgba(27, 37, 65, 0.28);
     }
 
+    .terms-dialog:not([open]) { display: none; }
     .terms-dialog[open] { display: flex; flex-direction: column; }
+    .terms-dialog.is-fallback { position: fixed; inset: 0; z-index: 2; }
+    .terms-dialog.is-fallback[open] { box-shadow: 0 0 0 100vmax rgba(17, 26, 49, 0.55); }
     .terms-dialog::backdrop { background: rgba(17, 26, 49, 0.55); backdrop-filter: blur(3px); }
 
     .terms-dialog-header {
@@ -679,7 +682,7 @@
             <div class="agree" data-name="agree">
               <input id="termsConsent" type="checkbox" name="agree" aria-label="Согласие с условиями пользования платформой">
               <label for="termsConsent">Я соглашаюсь с</label>
-              <button class="dotted terms-link" type="button" id="openTerms" aria-haspopup="dialog" aria-controls="termsDialog">Условиями пользования платформой</button>
+              <button class="dotted terms-link" type="button" id="openTerms" aria-haspopup="dialog" aria-controls="termsDialog" commandfor="termsDialog" command="show-modal">Условиями пользования платформой</button>
             </div>
             <small class="err" id="agreeErr"></small>
 
@@ -732,7 +735,7 @@
     <dialog class="terms-dialog" id="termsDialog" aria-labelledby="termsTitle" aria-describedby="termsNotice">
       <div class="terms-dialog-header">
         <h2 id="termsTitle">Условия пользования платформой MedSpace</h2>
-        <button class="terms-dialog-close" type="button" id="closeTerms" aria-label="Закрыть условия">×</button>
+        <button class="terms-dialog-close" type="button" id="closeTerms" commandfor="termsDialog" command="close" aria-label="Закрыть условия">×</button>
       </div>
       <div class="terms-dialog-content">
         <p class="terms-updated">Учебный макет. Дата вступления в силу: 19.12.2026</p>
@@ -884,7 +887,7 @@
         </p>
       </div>
       <div class="terms-dialog-footer">
-        <button type="button" id="closeTermsFooter">Закрыть</button>
+        <button type="button" id="closeTermsFooter" commandfor="termsDialog" command="close">Закрыть</button>
       </div>
     </dialog>
 
@@ -914,17 +917,42 @@
     showScreen();
 
     const termsDialog = document.getElementById('termsDialog');
-    document.getElementById('openTerms').addEventListener('click', () => termsDialog.showModal());
-    document.getElementById('closeTerms').addEventListener('click', () => termsDialog.close());
-    document.getElementById('closeTermsFooter').addEventListener('click', () => termsDialog.close());
-    document.addEventListener('keydown', event => {
-      if (event.key === 'Escape' && termsDialog.open) {
-        event.preventDefault();
+    const openTerms = document.getElementById('openTerms');
+    const closeTerms = document.getElementById('closeTerms');
+    const supportsModalDialog = typeof termsDialog.showModal === 'function';
+
+    function closeTermsDialog(event) {
+      event.preventDefault();
+      if (supportsModalDialog) {
         termsDialog.close();
+      } else {
+        termsDialog.removeAttribute('open');
+        document.getElementById('screen-register').removeAttribute('inert');
+        openTerms.focus();
+      }
+    }
+
+    openTerms.addEventListener('click', event => {
+      event.preventDefault();
+      if (termsDialog.hasAttribute('open')) return;
+      if (supportsModalDialog) {
+        termsDialog.showModal();
+      } else {
+        termsDialog.classList.add('is-fallback');
+        termsDialog.setAttribute('role', 'dialog');
+        termsDialog.setAttribute('aria-modal', 'true');
+        termsDialog.setAttribute('open', '');
+        document.getElementById('screen-register').setAttribute('inert', '');
+        closeTerms.focus();
       }
     });
+    closeTerms.addEventListener('click', closeTermsDialog);
+    document.getElementById('closeTermsFooter').addEventListener('click', closeTermsDialog);
+    document.addEventListener('keydown', event => {
+      if (event.key === 'Escape' && termsDialog.hasAttribute('open')) closeTermsDialog(event);
+    });
     termsDialog.addEventListener('click', event => {
-      if (event.target === termsDialog) termsDialog.close();
+      if (event.target === termsDialog) closeTermsDialog(event);
     });
 
     /* ---------- Переливание логотипа ---------- */
