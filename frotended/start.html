@@ -239,6 +239,119 @@
 
     .dotted:hover { color: #4F73D8; }
 
+    .terms-link {
+      padding: 0;
+      border: 0;
+      border-bottom: 1.5px dotted currentColor;
+      background: none;
+      font: inherit;
+      cursor: pointer;
+    }
+
+    .terms-link:focus-visible {
+      outline: 2px solid #6A92E8;
+      outline-offset: 3px;
+    }
+
+    .terms-dialog {
+      width: min(820px, calc(100vw - 28px));
+      max-width: none;
+      max-height: calc(100vh - 28px);
+      max-height: calc(100dvh - 28px);
+      margin: auto;
+      padding: 0;
+      border: 1px solid rgba(81, 98, 144, 0.2);
+      border-radius: 20px;
+      color: var(--navy);
+      background: #fff;
+      box-shadow: 0 20px 60px rgba(27, 37, 65, 0.28);
+    }
+
+    .terms-dialog[open] { display: flex; flex-direction: column; }
+    .terms-dialog::backdrop { background: rgba(17, 26, 49, 0.55); backdrop-filter: blur(3px); }
+
+    .terms-dialog-header {
+      display: flex;
+      flex: 0 0 auto;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 16px;
+      padding: 22px 26px 16px;
+      border-bottom: 1px solid #E5E9F3;
+    }
+
+    .terms-dialog-header h2 {
+      color: var(--title);
+      font-size: clamp(20px, 3vw, 26px);
+      line-height: 1.3;
+    }
+
+    .terms-dialog-close {
+      flex: 0 0 40px;
+      width: 40px;
+      height: 40px;
+      border: 0;
+      border-radius: 10px;
+      color: var(--navy);
+      background: #EEF2FF;
+      font-size: 26px;
+      line-height: 1;
+      cursor: pointer;
+    }
+
+    .terms-dialog-close:hover { background: #E1E8FA; }
+    .terms-dialog-close:focus-visible,
+    .terms-dialog-footer button:focus-visible { outline: 2px solid #6A92E8; outline-offset: 2px; }
+
+    .terms-dialog-content {
+      min-height: 0;
+      padding: 20px 28px 26px;
+      overflow-y: auto;
+      overscroll-behavior: contain;
+      line-height: 1.6;
+    }
+
+    .terms-dialog-content .terms-updated { margin-bottom: 16px; color: var(--muted); font-size: 13px; }
+
+    .terms-notice {
+      margin-bottom: 24px;
+      padding: 14px 16px;
+      border: 1px solid #E8B15B;
+      border-radius: 10px;
+      color: #593B0D;
+      background: #FFF7E8;
+      font-size: 13px;
+    }
+
+    .terms-dialog-content h3 { margin: 24px 0 8px; font-size: 17px; line-height: 1.4; }
+    .terms-dialog-content p { margin: 0 0 12px; }
+    .terms-dialog-content ul { margin: 0 0 14px; padding-left: 22px; }
+    .terms-dialog-content li { margin-bottom: 6px; }
+    .terms-placeholder { font-weight: 700; }
+
+    .terms-dialog-footer {
+      display: flex;
+      flex: 0 0 auto;
+      justify-content: flex-end;
+      padding: 14px 26px;
+      border-top: 1px solid #E5E9F3;
+    }
+
+    .terms-dialog-footer button {
+      min-width: 120px;
+      min-height: 42px;
+      padding: 0 18px;
+      border: 0;
+      border-radius: 9px;
+      color: #fff;
+      background: var(--navy);
+      font: inherit;
+      font-weight: 600;
+      cursor: pointer;
+    }
+
+    .terms-dialog-footer button:hover { background: var(--title); }
+
     form { width: min(360px, 100%); margin-top: 28px; }
 
     .field { display: block; margin-bottom: 14px; }
@@ -297,9 +410,6 @@
 
     .err { display: block; min-height: 0; margin-top: 4px; font-size: 12px; color: #D92D20; }
     .err:empty { display: none; }
-    .form-message { margin-top: 12px; font-size: 13px; text-align: center; }
-    .form-message:empty { display: none; }
-    .form-message[data-error="true"] { color: #D92D20; }
     .field.invalid .inp { border-color: #F04438; }
 
     .agree {
@@ -376,6 +486,10 @@
 
     @media (max-width: 520px) {
       .actions { flex-direction: column; align-items: stretch; width: min(320px, 90vw); }
+      .terms-dialog { width: calc(100vw - 20px); max-height: calc(100vh - 20px); max-height: calc(100dvh - 20px); border-radius: 16px; }
+      .terms-dialog-header { padding: 18px 18px 14px; }
+      .terms-dialog-content { padding: 16px 18px 22px; font-size: 14px; }
+      .terms-dialog-footer { padding: 12px 18px; }
     }
 
     @media (prefers-reduced-motion: reduce) {
@@ -503,7 +617,7 @@
           <h1 class="auth-title">Регистрация</h1>
           <p class="auth-sub">Уже есть аккаунт? <a class="dotted" href="#login">Войдите</a></p>
 
-          <form id="registerForm" method="post" novalidate>
+          <form id="registerForm" novalidate>
             <label class="field" data-name="first">
               <span class="lbl">Имя<i>*</i></span>
               <span class="inp">
@@ -520,14 +634,6 @@
                 <input name="last" type="text" placeholder="Фамилия" autocomplete="family-name">
               </span>
               <small class="err"></small>
-            </label>
-
-            <label class="field">
-              <span class="lbl">Отчество (необязательно)</span>
-              <span class="inp">
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4.4 3.6-7 8-7s8 2.6 8 7"/></svg>
-                <input name="middle" type="text" maxlength="40" placeholder="Отчество" autocomplete="additional-name">
-              </span>
             </label>
 
             <label class="field" data-name="email">
@@ -559,13 +665,13 @@
               <small class="err"></small>
             </label>
 
-            <label class="agree" data-name="agree">
-              <input type="checkbox" name="agree">
-              <span>Я соглашаюсь с <a class="dotted" href="#" onclick="return false">Условиями пользования платформой</a></span>
-            </label>
+            <div class="agree" data-name="agree">
+              <input id="termsConsent" type="checkbox" name="agree" aria-label="Согласие с условиями пользования платформой">
+              <label for="termsConsent">Я соглашаюсь с</label>
+              <button class="dotted terms-link" type="button" id="openTerms" aria-haspopup="dialog" aria-controls="termsDialog">Условиями пользования платформой</button>
+            </div>
             <small class="err" id="agreeErr"></small>
 
-            <p class="form-message" role="status"></p>
             <button type="submit" class="submit">Зарегистрироваться</button>
           </form>
         </div>
@@ -583,7 +689,7 @@
           <h1 class="auth-title">Вход в аккаунт</h1>
           <p class="auth-sub soft">С возвращением! Войдите в свой профиль, чтобы следить за показателями здоровья, анализами и назначениями</p>
 
-          <form id="loginForm" method="post" novalidate>
+          <form id="loginForm" novalidate>
             <label class="field" data-name="email">
               <span class="lbl">Email<i>*</i></span>
               <span class="inp">
@@ -603,25 +709,183 @@
               <small class="err"></small>
             </label>
 
-            <p class="form-message" role="status"></p>
             <button type="submit" class="submit">Войти</button>
             <p class="alt">Нет аккаунта? <a class="dotted" href="#register">Зарегистрироваться</a></p>
           </form>
         </div>
       </div>
     </section>
+
+    <dialog class="terms-dialog" id="termsDialog" aria-labelledby="termsTitle" aria-describedby="termsNotice">
+      <div class="terms-dialog-header">
+        <h2 id="termsTitle">Условия пользования платформой MedSpace</h2>
+        <button class="terms-dialog-close" type="button" id="closeTerms" aria-label="Закрыть условия">×</button>
+      </div>
+      <div class="terms-dialog-content">
+        <p class="terms-updated">Учебный макет. Дата вступления в силу: 19.12.2026</p>
+        <p class="terms-notice" id="termsNotice">
+          <strong>Учебный макет: оператор и его реквизиты указаны условно.</strong>
+          ООО «МедСпейс Лаб» — вымышленное наименование для университетского проекта;
+          адрес и контакт ниже приведены для макета и не подтверждают сведения о реально
+          зарегистрированной организации. Документ не предназначен для использования реальным сервисом.
+          Для реального запуска потребуются проверка реквизитов, отдельная политика обработки
+          персональных данных и юридическая проверка с учетом законодательства Республики Беларусь.
+        </p>
+
+        <h3>1. О документе и операторе</h3>
+        <p>
+          Настоящие условия (далее — «Условия») регулируют использование платформы MedSpace
+          (далее — «Платформа»). Условный оператор в рамках учебного проекта:
+          <span class="terms-placeholder">Общество с ограниченной ответственностью «МедСпейс Лаб» (вымышленное наименование)</span>,
+          юридический адрес: ул. Тимирязева, 15, г. Минск, Республика Беларусь.
+          Контактный адрес электронной почты:
+          <a href="mailto:medspacecorp@gmail.com">medspacecorp@gmail.com</a>.
+        </p>
+        <p>
+          Создавая учетную запись и отмечая согласие с Условиями, пользователь подтверждает,
+          что ознакомился с ними. Если пользователь не согласен, ему следует отказаться от регистрации
+          и использования Платформы.
+        </p>
+
+        <h3>2. Возможности Платформы</h3>
+        <p>В зависимости от доступных функций Платформа позволяет пользователю:</p>
+        <ul>
+          <li>создавать и вести профили, в том числе профили членов семьи;</li>
+          <li>записывать показатели здоровья и просматривать их историю;</li>
+          <li>вести список лекарств и расписание их приема;</li>
+          <li>планировать визиты к врачам и хранить информацию о врачах и посещениях;</li>
+          <li>учитывать результаты и планы обследований;</li>
+          <li>формировать PDF-документ из выбранных пользователем сведений.</li>
+        </ul>
+        <p>Состав функций может изменяться. Описание выше не является обещанием доступности конкретной функции в любой момент времени.</p>
+
+        <h3>3. Регистрация и учетная запись</h3>
+        <p>
+          Регистрация доступна пользователям, которые могут принять эти Условия в соответствии
+          с применимым законодательством. Если для несовершеннолетнего пользователя требуется
+          согласие законного представителя, такое согласие должно быть получено до регистрации
+          или использования Платформы.
+        </p>
+        <p>
+          Пользователь обязуется предоставлять достоверные сведения, поддерживать их актуальность
+          и не передавать данные для входа другим лицам. Пользователь отвечает за действия,
+          совершенные с использованием его учетной записи, если иное не предусмотрено законом.
+        </p>
+        <p>
+          Создавая профиль другого человека, пользователь подтверждает, что имеет право вносить
+          и использовать его сведения, а также получил необходимые согласия, включая согласие
+          законного представителя, когда оно требуется.
+        </p>
+
+        <h3>4. Медицинская информация и назначение Платформы</h3>
+        <p>
+          Платформа предназначена для самостоятельного учета и организации медицинской информации.
+          Она не является медицинской организацией и не заменяет консультацию врача, диагностику,
+          лечение или назначение лекарств.
+        </p>
+        <p>
+          Записи о показателях, обследованиях, лекарствах и визитах не являются медицинскими
+          рекомендациями. Не начинайте, не изменяйте и не прекращайте лечение на основании
+          информации в Платформе без консультации медицинского специалиста. При неотложном
+          состоянии обратитесь в службу экстренной помощи.
+        </p>
+        <p>
+          Пользователь самостоятельно проверяет точность внесенных данных и сформированных
+          документов и определяет, кому их передавать. PDF-экспорт может не содержать сведений,
+          которые пользователь не выбрал для включения.
+        </p>
+
+        <h3>5. Персональные данные</h3>
+        <p>
+          Пользователь может вносить в Платформу персональные данные и сведения о здоровье,
+          которые требуют особой защиты. Настоящие Условия не заменяют отдельный документ,
+          описывающий обработку таких данных.
+        </p>
+        <p>
+          До открытия регистрации оператору необходимо разместить политику обработки персональных
+          данных и определить в ней, в частности, цели и правовые основания обработки, состав
+          данных, сроки хранения, место хранения, получателей и обработчиков данных, возможную
+          передачу данных третьим лицам, права пользователя и порядок направления обращений.
+          Не вносите сведения о других людях без законного основания и необходимых согласий.
+        </p>
+
+        <h3>6. Допустимое использование</h3>
+        <p>Пользователь обязуется не использовать Платформу для:</p>
+        <ul>
+          <li>нарушения законодательства или прав других лиц;</li>
+          <li>публикации заведомо ложных данных либо данных третьих лиц без разрешения;</li>
+          <li>вмешательства в работу Платформы, попыток получить несанкционированный доступ
+            или нарушения ее безопасности;</li>
+          <li>распространения вредоносного кода, спама или материалов, не связанных с назначением
+            Платформы.</li>
+        </ul>
+
+        <h3>7. Материалы и права на Платформу</h3>
+        <p>
+          Права на программное обеспечение, оформление, обозначения и иные материалы Платформы
+          принадлежат их правообладателям. Пользователю предоставляется ограниченное право
+          пользоваться Платформой для личных целей в соответствии с Условиями.
+        </p>
+        <p>
+          Пользователь сохраняет права на внесенные им материалы. Их обработка оператором должна
+          осуществляться только в объеме и на основаниях, описанных в отдельной политике обработки
+          персональных данных и необходимых для предоставления функций Платформы.
+        </p>
+
+        <h3>8. Доступность и ограничения</h3>
+        <p>
+          Оператор стремится поддерживать работу Платформы, но не гарантирует ее непрерывную
+          и безошибочную доступность. Технические работы, сбои или обстоятельства вне контроля
+          оператора могут временно ограничить доступ к функциям. Пользователю рекомендуется
+          хранить важные документы и сведения в доступном ему месте.
+        </p>
+
+        <h3>9. Прекращение использования</h3>
+        <p>
+          Пользователь может прекратить использование Платформы. Запросы об учетной записи
+          и связанных с ней данных можно направлять на
+          <a href="mailto:medspacecorp@gmail.com">medspacecorp@gmail.com</a>.
+          Порядок прекращения учетной записи, удаления или дальнейшего хранения данных должен
+          быть подробно установлен оператором в политике обработки персональных данных и
+          применяться с учетом требований законодательства.
+        </p>
+
+        <h3>10. Ответственность и применимое право</h3>
+        <p>
+          Стороны несут ответственность в соответствии с применимым законодательством.
+          Ничто в Условиях не ограничивает права пользователя или ответственность оператора
+          в случаях, когда такое ограничение не допускается законом.
+        </p>
+        <p>
+          К отношениям сторон применяется законодательство Республики Беларусь. Порядок
+          рассмотрения споров и обязательные досудебные процедуры следует уточнить при
+          юридической проверке документа.
+        </p>
+
+        <h3>11. Контакты</h3>
+        <p>
+          По вопросам работы Платформы и настоящих Условий:
+          <a href="mailto:medspacecorp@gmail.com">medspacecorp@gmail.com</a>.
+          Условный оператор учебного проекта: Общество с ограниченной ответственностью
+          «МедСпейс Лаб». Юридический адрес: ул. Тимирязева, 15, г. Минск, Республика Беларусь.
+        </p>
+      </div>
+      <div class="terms-dialog-footer">
+        <button type="button" id="closeTermsFooter">Закрыть</button>
+      </div>
+    </dialog>
+
   </main>
 
   <script>
+    // Куда переходить после успешной регистрации / входа
+    const APP_URL = 'index-v8.html';
+
     /* ---------- Экраны (кнопка «Назад» в браузере работает) ---------- */
     const screens = ['home', 'register', 'login'];
 
     function showScreen() {
       const name = location.hash.replace('#', '');
-      if (name === 'account') {
-        location.replace('/app');
-        return;
-      }
       const target = screens.includes(name) ? name : 'home';
       document.querySelectorAll('.screen').forEach(sec => {
         const on = sec.dataset.screen === target;
@@ -633,6 +897,23 @@
                      : target === 'login' ? 'Вход — MedSpace'
                      : 'MedSpace — Порядок в здоровье — порядок в жизни!';
     }
+
+    window.addEventListener('hashchange', showScreen);
+    showScreen();
+
+    const termsDialog = document.getElementById('termsDialog');
+    document.getElementById('openTerms').addEventListener('click', () => termsDialog.showModal());
+    document.getElementById('closeTerms').addEventListener('click', () => termsDialog.close());
+    document.getElementById('closeTermsFooter').addEventListener('click', () => termsDialog.close());
+    document.addEventListener('keydown', event => {
+      if (event.key === 'Escape' && termsDialog.open) {
+        event.preventDefault();
+        termsDialog.close();
+      }
+    });
+    termsDialog.addEventListener('click', event => {
+      if (event.target === termsDialog) termsDialog.close();
+    });
 
     /* ---------- Переливание логотипа ---------- */
     const logo = document.getElementById('logo');
@@ -666,9 +947,6 @@
     function setError(field, message) {
       field.classList.toggle('invalid', !!message);
       field.querySelector('.err').textContent = message || '';
-      const input = field.querySelector('input');
-      if (message) input.setAttribute('aria-invalid', 'true');
-      else input.removeAttribute('aria-invalid');
     }
 
     function bindLive(form, fields) {
@@ -680,58 +958,14 @@
       });
     }
 
+    function finish(form) {
+      const btn = form.querySelector('.submit');
+      btn.disabled = true;
+      btn.textContent = 'Готово…';
+      setTimeout(() => { location.href = APP_URL; }, 500);
+    }
+
     const regForm = document.getElementById('registerForm');
-    const logForm = document.getElementById('loginForm');
-
-    function setFormMessage(form, message = '', error = false) {
-      const status = form.querySelector('.form-message');
-      status.textContent = message;
-      status.dataset.error = error;
-    }
-
-    async function apiRequest(path, body) {
-      const response = await fetch(path, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(body)
-      });
-      if (!response.ok) throw Object.assign(new Error('API request failed'), { status: response.status });
-      return response.status === 204 ? null : response.json();
-    }
-
-    async function submit(form, action) {
-      const button = form.querySelector('.submit');
-      if (button.disabled) return;
-      const label = button.textContent;
-      button.disabled = true;
-      button.textContent = 'Подождите…';
-      setFormMessage(form);
-      try {
-        await action();
-      } catch (error) {
-        if (error.status === 409 && form === regForm) {
-          setError(regForm.querySelector('[data-name="email"]'), 'Этот email уже зарегистрирован');
-          regForm.elements.email.focus();
-        } else if (error.status === 401 && form === logForm) {
-          setFormMessage(form, 'Неверный email или пароль.', true);
-        } else if (error.status === 400 || error.status === 422) {
-          setFormMessage(form, 'Проверьте введённые данные.', true);
-        } else {
-          setFormMessage(form, 'Не удалось выполнить запрос. Попробуйте ещё раз.', true);
-        }
-      } finally {
-        button.disabled = false;
-        button.textContent = label;
-      }
-    }
-
-    async function signIn(credentials) {
-      await apiRequest('/auth/session', credentials);
-      logForm.reset();
-      setFormMessage(logForm);
-      location.assign('/app');
-    }
-
     bindLive(regForm, ['first', 'last', 'email', 'password', 'confirm']);
     regForm.elements.agree.addEventListener('change', () => {
       document.getElementById('agreeErr').textContent = '';
@@ -745,11 +979,10 @@
       let ok = true;
       const check = (name, bad, msg) => { setError(get(name), bad ? msg : ''); if (bad) ok = false; };
 
-      setFormMessage(regForm);
       check('first', !f.first.value.trim(), 'Введите имя');
       check('last', !f.last.value.trim(), 'Введите фамилию');
       check('email', !EMAIL_RE.test(f.email.value.trim()), 'Введите корректный email');
-      check('password', [...f.password.value].length < 8, 'Минимум 8 символов');
+      check('password', f.password.value.length < 8, 'Минимум 8 символов');
       check('confirm', f.confirm.value !== f.password.value || !f.confirm.value, 'Пароли не совпадают');
 
       const agreed = f.agree.checked;
@@ -757,54 +990,25 @@
       document.getElementById('agreeErr').textContent = agreed ? '' : 'Необходимо согласиться с условиями';
       if (!agreed) ok = false;
 
-      if (!ok) {
-        regForm.querySelector('.invalid input')?.focus();
-        return;
-      }
-
-      submit(regForm, async () => {
-        const credentials = { email: f.email.value.trim(), password: f.password.value };
-        await apiRequest('/auth/register', {
-          ...credentials,
-          first_name: f.first.value.trim(),
-          last_name: f.last.value.trim(),
-          middle_name: f.middle.value.trim() || null,
-          confirm_password: f.confirm.value,
-          accept_terms: agreed
-        });
-        regForm.reset();
-
-        try {
-          await signIn(credentials);
-        } catch {
-          logForm.elements.email.value = credentials.email;
-          setFormMessage(logForm, 'Аккаунт создан. Войдите с указанным паролем.');
-          location.hash = 'login';
-        }
-      });
+      if (!ok) { const bad = regForm.querySelector('.invalid input'); if (bad) bad.focus(); return; }
+      finish(regForm);
     });
 
+    const logForm = document.getElementById('loginForm');
     bindLive(logForm, ['email', 'password']);
+
     logForm.addEventListener('submit', ev => {
       ev.preventDefault();
       const f = logForm.elements;
       const get = n => logForm.querySelector(`.field[data-name="${n}"]`);
-      const email = f.email.value.trim();
-      const emailBad = !EMAIL_RE.test(email);
+      let ok = true;
+      const emailBad = !EMAIL_RE.test(f.email.value.trim());
       const passBad = !f.password.value;
-
-      setFormMessage(logForm);
       setError(get('email'), emailBad ? 'Введите корректный email' : '');
       setError(get('password'), passBad ? 'Введите пароль' : '');
-      if (emailBad || passBad) {
-        logForm.querySelector('.invalid input').focus();
-        return;
-      }
-      submit(logForm, () => signIn({ email, password: f.password.value }));
+      if (emailBad || passBad) { logForm.querySelector('.invalid input').focus(); return; }
+      finish(logForm);
     });
-
-    window.addEventListener('hashchange', showScreen);
-    showScreen();
   </script>
 </body>
 </html>
