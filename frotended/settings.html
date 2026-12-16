@@ -1,0 +1,1005 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>MedSpace — Настройки аккаунта</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Gentium+Book+Plus:wght@700&family=Montserrat:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --bg-main: #C5CDE7;
+      --primary: #516290;
+      --text-dark: #1B2541;
+      --text-muted: rgba(27, 37, 65, 0.7);
+      --border-light: #DCE2EF;
+      --accent: #8EA8FF;
+      --sidebar-collapsed: 68px;
+      --sidebar-expanded: 236px;
+      --gap: 24px;
+      --ease: cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      font-family: 'Montserrat', sans-serif;
+    }
+
+    body {
+      min-height: 100vh;
+      padding: var(--gap);
+      padding-left: calc(var(--gap) * 2 + var(--sidebar-collapsed));
+      overflow-x: hidden;
+      color: var(--text-dark);
+      background: var(--bg-main);
+    }
+
+    .bg-glow {
+      position: fixed;
+      inset: 0;
+      z-index: 0;
+      overflow: hidden;
+      pointer-events: none;
+    }
+
+    .bg-glow span {
+      position: absolute;
+      border-radius: 50%;
+      filter: blur(60px);
+      background: rgba(224, 234, 245, 0.72);
+    }
+
+    .glow-one { width: 400px; height: 400px; left: 18%; top: -150px; }
+    .glow-two { width: 500px; height: 480px; right: 12%; top: 28%; }
+    .glow-three { width: 420px; height: 380px; left: 8%; bottom: -120px; background: rgba(157, 184, 242, 0.5) !important; }
+
+    .sidebar {
+      position: fixed;
+      top: var(--gap);
+      bottom: var(--gap);
+      left: var(--gap);
+      z-index: 10;
+      width: var(--sidebar-collapsed);
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      padding: 24px 12px;
+      overflow: hidden;
+      border-radius: 20px;
+      background: #fff;
+      box-shadow: 0 4px 4px rgba(81, 98, 144, 0.45);
+      contain: layout paint;
+      will-change: width;
+      transition: width 0.4s var(--ease);
+    }
+
+    .sidebar:hover,
+    .sidebar:focus-within { width: var(--sidebar-expanded); }
+    .sidebar-top { display: flex; flex-direction: column; gap: 36px; }
+
+    .brand-row {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      height: 44px;
+      padding: 0 9px;
+      color: inherit;
+      text-decoration: none;
+      white-space: nowrap;
+    }
+
+    .brand-icon { width: 26px; height: 26px; flex: 0 0 26px; }
+    .brand-name { font-weight: 700; opacity: 0; transition: opacity 0.2s ease; }
+    .sidebar:hover .brand-name,
+    .sidebar:focus-within .brand-name { opacity: 1; }
+    .nav-group { display: flex; flex-direction: column; gap: 12px; }
+
+    .nav-btn,
+    .settings-btn {
+      width: 100%;
+      height: 44px;
+      padding: 0 10px;
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      border: 0;
+      border-radius: 12px;
+      color: var(--text-dark);
+      background: #EEF2FF;
+      font-size: 14px;
+      text-align: left;
+      text-decoration: none;
+      white-space: nowrap;
+      cursor: pointer;
+    }
+
+    .nav-btn.active,
+    .settings-btn { background: var(--accent); }
+    .settings-btn[aria-current="page"] { background: var(--accent); font-weight: 600; }
+    .sidebar:hover .nav-btn,
+    .sidebar:focus-within .nav-btn,
+    .sidebar:hover .settings-btn,
+    .sidebar:focus-within .settings-btn { background: transparent; }
+    .sidebar:hover .settings-btn[aria-current="page"],
+    .sidebar:focus-within .settings-btn[aria-current="page"] { background: #E2E9FC; }
+    .sidebar:hover .nav-btn.active,
+    .sidebar:focus-within .nav-btn.active { background: #E2E9FC; font-weight: 600; }
+    .sidebar:hover .nav-btn:not(.active):hover,
+    .sidebar:hover .settings-btn:hover { background: #F4F6FB; }
+
+    .nav-btn:focus-visible,
+    .settings-btn:focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; }
+
+    .nav-icon-wrap {
+      width: 24px;
+      height: 24px;
+      flex: 0 0 24px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .nav-label {
+      opacity: 0;
+      transform: translateX(-6px);
+      transition: opacity 0.2s ease, transform 0.3s var(--ease);
+    }
+
+    .sidebar:hover .nav-label,
+    .sidebar:focus-within .nav-label { opacity: 1; transform: none; }
+    .sidebar-bottom { border-top: 1px solid #ECEFF7; padding-top: 16px; }
+    .settings-left { display: flex; align-items: center; gap: 12px; flex: 1; min-width: 0; }
+
+    .password-form input:focus-visible,
+    .save-button:focus-visible {
+      outline: 2px solid var(--primary);
+      outline-offset: 2px;
+    }
+
+    .main-container {
+      position: relative;
+      z-index: 1;
+      width: 100%;
+      max-width: 920px;
+      min-height: calc(100vh - var(--gap) * 2);
+      margin: 0 auto;
+      display: flex;
+      flex-direction: column;
+      gap: 24px;
+    }
+
+    .page-header { padding: 8px 0 4px; text-align: center; }
+
+    .hero-title {
+      font-family: 'Gentium Book Plus', serif;
+      font-size: 44px;
+      line-height: 1.15;
+      color: var(--text-dark);
+    }
+
+    .page-subtitle { margin-top: 10px; color: var(--text-muted); font-size: 15px; }
+    .settings-sections { display: flex; flex-direction: column; gap: 20px; }
+    .accounts-list { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
+
+    .settings-card {
+      padding: 28px 32px;
+      border: 1px solid rgba(255, 255, 255, 0.65);
+      border-radius: 20px;
+      background: rgba(255, 255, 255, 0.94);
+      box-shadow: 0 4px 4px rgba(81, 98, 144, 0.35);
+    }
+
+    .accounts-card .card-heading { margin-bottom: 18px; }
+
+    .account-card {
+      min-width: 0;
+      min-height: 82px;
+      padding: 14px;
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      border: 1px solid var(--border-light);
+      border-radius: 14px;
+      background: #fff;
+    }
+
+    .account-avatar {
+      width: 44px;
+      height: 44px;
+      flex: 0 0 44px;
+      display: grid;
+      place-items: center;
+      border-radius: 50%;
+      color: var(--primary);
+      background: #A9C0F2;
+      font-size: 14px;
+      font-weight: 600;
+    }
+
+    .account-details { min-width: 0; }
+    .account-details h3 { font-size: 14px; line-height: 1.4; overflow-wrap: anywhere; }
+    .account-details p { margin-top: 4px; color: var(--text-muted); font-size: 12px; }
+
+    .account-current {
+      flex: 0 0 auto;
+      margin-left: auto;
+      padding: 6px 8px;
+      border-radius: 20px;
+      color: var(--primary);
+      background: #EEF2FF;
+      font-size: 10px;
+      font-weight: 600;
+    }
+
+    .accounts-message { color: var(--text-muted); font-size: 14px; line-height: 1.5; }
+
+    .account-deletion { border-color: rgba(180, 35, 24, 0.25); }
+    .account-deletion .card-heading { margin-bottom: 12px; }
+    .account-deletion .card-icon { color: #B42318; background: #FEE4E2; }
+    .account-deletion-copy { margin-bottom: 16px; color: var(--text-muted); font-size: 14px; line-height: 1.5; }
+    .account-delete {
+      min-height: 44px;
+      padding: 0 16px;
+      border: 0;
+      border-radius: 9px;
+      color: #fff;
+      background: #B42318;
+      font-size: 14px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+
+    .account-delete:hover { background: #912018; }
+    .account-delete:focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; }
+    .account-delete-status { margin-top: 12px; color: var(--text-muted); font-size: 13px; }
+    .account-logout { color: var(--primary); background: #EEF2FF; }
+    .account-logout:hover { background: #E2E9FC; }
+    .account-logout-status { margin-top: 12px; color: var(--text-muted); font-size: 13px; }
+
+    .delete-dialog {
+      width: min(440px, calc(100% - 32px));
+      margin: auto;
+      padding: 26px;
+      border: 0;
+      border-radius: 18px;
+      color: var(--text-dark);
+      box-shadow: 0 16px 48px rgba(27, 37, 65, 0.25);
+    }
+
+    .delete-dialog::backdrop { background: rgba(27, 37, 65, 0.42); }
+    .delete-dialog h2 { font-size: 20px; }
+    .delete-dialog p { margin-top: 12px; color: var(--text-muted); font-size: 14px; line-height: 1.55; }
+    .delete-dialog strong { color: var(--text-dark); }
+    .delete-dialog-actions { display: flex; justify-content: flex-end; gap: 10px; margin-top: 22px; }
+
+    .dialog-button {
+      min-height: 42px;
+      padding: 0 14px;
+      border: 0;
+      border-radius: 9px;
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+
+    .dialog-cancel { color: var(--text-dark); background: #EEF2FF; }
+    .dialog-confirm { color: #fff; background: #B42318; }
+    .dialog-confirm:hover { background: #912018; }
+    .dialog-button:focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; }
+
+    .card-heading {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      margin-bottom: 22px;
+    }
+
+    .card-icon {
+      width: 46px;
+      height: 46px;
+      flex: 0 0 46px;
+      display: grid;
+      place-items: center;
+      border-radius: 14px;
+      color: var(--primary);
+      background: #EEF2FF;
+    }
+
+    .card-heading h2 { font-size: 20px; font-weight: 700; }
+    .card-heading p { margin-top: 5px; color: var(--text-muted); font-size: 13px; }
+
+    .password-form { display: grid; gap: 16px; }
+    .field { display: grid; gap: 8px; }
+    .field label { font-size: 13px; font-weight: 600; }
+
+    .password-form input {
+      width: 100%;
+      min-height: 48px;
+      padding: 0 14px;
+      border: 1px solid var(--border-light);
+      border-radius: 10px;
+      outline: none;
+      color: var(--text-dark);
+      background: #fff;
+      font-size: 14px;
+      transition: border-color 0.2s ease, box-shadow 0.2s ease;
+    }
+
+    .password-form input:focus { border-color: var(--primary); box-shadow: 0 0 0 3px rgba(81, 98, 144, 0.12); }
+    .form-footer { display: flex; align-items: center; gap: 16px; margin-top: 4px; }
+
+    .save-button {
+      min-height: 46px;
+      padding: 0 20px;
+      border: 0;
+      border-radius: 10px;
+      color: #fff;
+      background: var(--primary);
+      font-size: 14px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: background 0.2s ease;
+    }
+
+    .save-button:hover { background: #435181; }
+    .form-message { color: var(--text-muted); font-size: 13px; }
+    .medical-card .card-heading { margin-bottom: 18px; }
+    .export-description { margin-bottom: 16px; color: var(--text-muted); font-size: 14px; line-height: 1.5; }
+    .export-options { display: grid; gap: 10px; }
+
+    .export-option {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      min-height: 62px;
+      padding: 12px 14px;
+      border: 1px solid var(--border-light);
+      border-radius: 12px;
+      background: #fff;
+      cursor: pointer;
+    }
+
+    .export-option input {
+      width: 18px;
+      height: 18px;
+      flex: 0 0 18px;
+      accent-color: var(--primary);
+    }
+
+    .export-option span { display: grid; gap: 4px; }
+    .export-option strong { font-size: 14px; }
+    .export-option small { color: var(--text-muted); font-size: 12px; }
+    .export-controls { display: grid; justify-items: start; gap: 10px; margin-top: 18px; }
+    .export-message { min-height: 18px; color: var(--text-muted); font-size: 13px; }
+
+    @media (max-width: 1024px) {
+      body { padding: 16px; }
+
+      .sidebar,
+      .sidebar:hover,
+      .sidebar:focus-within {
+        position: relative;
+        inset: auto;
+        width: 100%;
+        min-height: 64px;
+        margin-bottom: 16px;
+        flex-direction: row;
+        align-items: center;
+        padding: 10px 14px;
+        contain: none;
+        will-change: auto;
+      }
+
+      .sidebar-top,
+      .nav-group { flex-direction: row; align-items: center; gap: 8px; }
+      .sidebar-top { gap: 12px; }
+      .nav-btn,
+      .settings-btn { width: 44px; padding: 0 10px; }
+      .nav-label,
+      .brand-name { display: none; }
+      .sidebar-bottom { border: 0; padding: 0; }
+      .main-container { min-height: 0; }
+    }
+
+    @media (max-width: 640px) {
+      body { padding: 12px; }
+      .sidebar,
+      .sidebar:hover,
+      .sidebar:focus-within { overflow-x: auto; }
+      .sidebar-top,
+      .nav-group { flex: 0 0 auto; }
+      .brand-row { padding: 0 4px; }
+      .settings-btn { flex: 0 0 44px; }
+      .hero-title { font-size: 34px; }
+      .page-subtitle { font-size: 14px; line-height: 1.5; }
+      .settings-card { padding: 22px 18px; }
+      .card-heading h2 { font-size: 18px; }
+      .card-heading p { line-height: 1.5; }
+      .accounts-list { grid-template-columns: minmax(0, 1fr); }
+      .form-footer { align-items: flex-start; flex-direction: column; }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      *,
+      *::before,
+      *::after { scroll-behavior: auto !important; transition-duration: 0.01ms !important; }
+    }
+  </style>
+</head>
+<body>
+  <div class="bg-glow" aria-hidden="true">
+    <span class="glow-one"></span>
+    <span class="glow-two"></span>
+    <span class="glow-three"></span>
+  </div>
+
+  <aside class="sidebar" aria-label="Основная навигация">
+    <div class="sidebar-top">
+      <a class="brand-row" href="main page.html" aria-label="MedSpace — главная">
+        <svg class="brand-icon" viewBox="0 0 24 24" fill="#1B2541" aria-hidden="true">
+          <path d="M12 21.35l-1.45-1.32C5.4 15.36 2 12.28 2 8.5 2 5.42 4.42 3 7.5 3c1.74 0 3.41.81 4.5 2.09C13.09 3.81 14.76 3 16.5 3 19.58 3 22 5.42 22 8.5c0 3.78-3.4 6.86-8.55 11.54L12 21.35z"/>
+          <path d="M6 12h3l1.5-3 3 6 1.5-3h3" fill="none" stroke="#FFFFFF" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+        </svg>
+        <span class="brand-name">MedSpace</span>
+      </a>
+      <nav class="nav-group">
+        <a class="nav-btn" href="main page.html" aria-label="Главная">
+          <span class="nav-icon-wrap"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/></svg></span>
+          <span class="nav-label">Главная</span>
+        </a>
+        <a class="nav-btn" href="pills.html" aria-label="Лекарства">
+          <span class="nav-icon-wrap"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M10.5 20.5L3.5 13.5a4.95 4.95 0 1 1 7-7l7 7a4.95 4.95 0 1 1-7 7z"/><line x1="8.5" y1="8.5" x2="15.5" y2="15.5"/></svg></span>
+          <span class="nav-label">Лекарства</span>
+        </a>
+        <a class="nav-btn" href="analyses.html" aria-label="Анализы">
+          <span class="nav-icon-wrap"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M9 3h6"/><path d="M10 3v6l-4 8a2 2 0 0 0 1.8 3h8.4a2 2 0 0 0 1.8-3l-4-8V3"/></svg></span>
+          <span class="nav-label">Анализы</span>
+        </a>
+        <a class="nav-btn" href="doctors.html" aria-label="Врачи и визиты">
+          <span class="nav-icon-wrap"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M4.8 2.3A.3.3 0 1 0 5 2H4a2 2 0 0 0-2 2v5a6 6 0 0 0 6 6v0a6 6 0 0 0 6-6V4a2 2 0 0 0-2-2h-1a.2.2 0 1 0 .3.3"/><path d="M8 15v1a6 6 0 0 0 6 6v0a6 6 0 0 0 6-6v-4"/><circle cx="20" cy="10" r="2"/></svg></span>
+          <span class="nav-label">Врачи и визиты</span>
+        </a>
+      </nav>
+    </div>
+    <div class="sidebar-bottom">
+      <button class="settings-btn" type="button" aria-label="Настройки аккаунта" aria-current="page">
+        <span class="settings-left">
+          <span class="nav-icon-wrap"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg></span>
+          <span class="nav-label">Настройки</span>
+        </span>
+      </button>
+    </div>
+  </aside>
+
+  <aside class="settings-menu" aria-label="Разделы настроек" hidden>
+    <h2 class="menu-heading">Настройки аккаунта</h2>
+    <nav class="settings-links">
+      <a class="settings-link active" href="#account" aria-label="Настройки аккаунта" aria-current="location">
+        <span class="nav-icon-wrap"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M5 21a7 7 0 0 1 14 0"/></svg></span>
+        <span>Аккаунт</span>
+      </a>
+      <a class="settings-link" href="#password" aria-label="Сменить пароль">
+        <span class="nav-icon-wrap"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><rect x="4" y="10" width="16" height="11" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/><circle cx="12" cy="15.5" r="1"/></svg></span>
+        <span>Сменить пароль</span>
+      </a>
+      <a class="settings-link" href="#medical-card" aria-label="Данные медкарты">
+        <span class="nav-icon-wrap"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M8 3h8a2 2 0 0 1 2 2v16H6V5a2 2 0 0 1 2-2z"/><path d="M9 8h6M12 5v6M9 15h6M9 18h4"/></svg></span>
+        <span>Данные медкарты</span>
+      </a>
+    </nav>
+  </aside>
+
+  <main class="main-container">
+    <header class="page-header">
+      <h1 class="hero-title">Настройки аккаунта</h1>
+      <p class="page-subtitle">Управляйте безопасностью и медицинскими данными аккаунта</p>
+    </header>
+
+    <div class="settings-sections">
+      <section class="settings-card accounts-card" id="account" aria-labelledby="profiles-title">
+        <div class="card-heading">
+          <span class="card-icon" aria-hidden="true"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20a6.5 6.5 0 0 1 13 0"/><path d="M16 5.2a3.5 3.5 0 0 1 0 6.6M17 14a6 6 0 0 1 4.5 5.8"/></svg></span>
+          <div>
+            <h2 id="profiles-title">Мои профили</h2>
+            <p>Профили, добавленные в аккаунт</p>
+          </div>
+        </div>
+        <div class="accounts-list" id="accountsList" aria-live="polite"></div>
+      </section>
+
+      <section class="settings-card" id="password" aria-labelledby="password-title">
+        <div class="card-heading">
+          <span class="card-icon" aria-hidden="true"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="4" y="10" width="16" height="11" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/><circle cx="12" cy="15.5" r="1"/></svg></span>
+          <div>
+            <h2 id="password-title">Сменить пароль</h2>
+            <p>Для смены пароля сначала подтвердите текущий</p>
+          </div>
+        </div>
+        <form class="password-form" id="passwordForm">
+          <div class="field">
+            <label for="oldPassword">Старый пароль</label>
+            <input id="oldPassword" name="oldPassword" type="password" autocomplete="current-password" required>
+          </div>
+          <div class="field">
+            <label for="newPassword">Новый пароль</label>
+            <input id="newPassword" name="newPassword" type="password" autocomplete="new-password" minlength="8" required>
+          </div>
+          <div class="field">
+            <label for="confirmPassword">Подтвердите новый пароль</label>
+            <input id="confirmPassword" name="confirmPassword" type="password" autocomplete="new-password" minlength="8" required>
+          </div>
+          <div class="form-footer">
+            <button class="save-button" type="submit">Сохранить пароль</button>
+            <p class="form-message" id="passwordMessage" role="status" aria-live="polite"></p>
+          </div>
+        </form>
+      </section>
+
+      <section class="settings-card medical-card" id="medical-card" aria-labelledby="medical-title">
+        <div class="card-heading">
+          <span class="card-icon" aria-hidden="true"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M8 3h8a2 2 0 0 1 2 2v16H6V5a2 2 0 0 1 2-2z"/><path d="M9 8h6M12 5v6M9 15h6M9 18h4"/></svg></span>
+          <div>
+            <h2 id="medical-title">Данные медкарты</h2>
+            <p>Медицинская информация вашего аккаунта</p>
+          </div>
+        </div>
+        <p class="export-description">Сформируйте один PDF с данными текущего аккаунта. Выберите разделы, которые добавить в документ.</p>
+        <div class="export-options" role="group" aria-label="Разделы медицинской карты для экспорта">
+          <label class="export-option" for="includeExams">
+            <input id="includeExams" type="checkbox" checked>
+            <span><strong>История анализов</strong><small>Проведённые и запланированные обследования</small></span>
+          </label>
+          <label class="export-option" for="includeMeds">
+            <input id="includeMeds" type="checkbox" checked>
+            <span><strong>Список лекарств</strong><small>Расписание, период приёма и примечания</small></span>
+          </label>
+          <label class="export-option" for="includeVisits">
+            <input id="includeVisits" type="checkbox" checked>
+            <span><strong>История визитов</strong><small>Врачи, даты приёмов и заметки</small></span>
+          </label>
+          <label class="export-option" for="includeMetrics">
+            <input id="includeMetrics" type="checkbox" checked>
+            <span><strong>Показатели здоровья</strong><small>Пульс, давление, сахар, сон и собственные показатели</small></span>
+          </label>
+        </div>
+        <div class="export-controls">
+          <button class="save-button" type="button" id="exportMedicalRecord">Скачать PDF</button>
+          <p class="export-message" id="exportMessage" role="status" aria-live="polite"></p>
+        </div>
+      </section>
+
+      <section class="settings-card account-deletion" aria-labelledby="account-deletion-title">
+        <div class="card-heading">
+          <span class="card-icon" aria-hidden="true"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M3 6h18M8 6V4h8v2m3 0-1 14H6L5 6"/><path d="M10 11v5m4-5v5"/></svg></span>
+          <div>
+            <h2 id="account-deletion-title">Удалить аккаунт</h2>
+          </div>
+        </div>
+        <p class="account-deletion-copy">При удалении будут затронуты все профили и медицинские данные аккаунта. Действие необратимо.</p>
+        <button class="account-delete" type="button" id="openDeleteAccount">Удалить аккаунт</button>
+        <p class="account-delete-status" id="deleteAccountStatus" role="status" aria-live="polite"></p>
+      </section>
+
+      <section class="settings-card" aria-labelledby="logout-title">
+        <div class="card-heading">
+          <span class="card-icon" aria-hidden="true"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M10 17l5-5-5-5M15 12H3"/><path d="M12 3h6a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-6"/></svg></span>
+          <div>
+            <h2 id="logout-title">Выйти из аккаунта</h2>
+            <p>Завершить текущий сеанс</p>
+          </div>
+        </div>
+        <button class="account-delete account-logout" type="button" id="logoutAccount">Выйти</button>
+        <p class="account-logout-status" id="logoutStatus" role="status" aria-live="polite"></p>
+      </section>
+    </div>
+  </main>
+
+  <dialog class="delete-dialog" id="deleteAccountDialog" aria-labelledby="deleteAccountTitle">
+    <h2 id="deleteAccountTitle">Удалить аккаунт?</h2>
+    <p>Вы уверены, что хотите удалить весь аккаунт MedSpace вместе со всеми профилями и медицинскими данными? Восстановить их будет нельзя.</p>
+    <div class="delete-dialog-actions">
+      <button class="dialog-button dialog-cancel" type="button" id="cancelDeleteAccount">Отмена</button>
+      <button class="dialog-button dialog-confirm" type="button" id="confirmDeleteAccount">Удалить аккаунт</button>
+    </div>
+  </dialog>
+
+  <script>
+    const accountsList = document.getElementById('accountsList');
+    const defaultProfiles = [
+      { id: 'p1', last: 'Егорченкова', first: 'Анастасия', middle: 'Дмитриевна', age: 43 },
+      { id: 'p2', last: 'Егорченков', first: 'Сергей', middle: '', age: null },
+      { id: 'p3', last: 'Егорченкова', first: 'Кира', middle: '', age: null },
+      { id: 'p4', last: 'Егорченков', first: 'Мирослав', middle: '', age: null }
+    ];
+
+    function renderAccounts(profiles, activeId) {
+      accountsList.replaceChildren();
+      profiles.forEach((profile) => {
+        const fullName = [profile.last, profile.first, profile.middle].filter(Boolean).join(' ');
+        const avatar = document.createElement('span');
+        avatar.className = 'account-avatar';
+        avatar.setAttribute('aria-hidden', 'true');
+        avatar.textContent = [profile.first, profile.last]
+          .filter(Boolean)
+          .map((name) => name.charAt(0))
+          .join('');
+
+        const details = document.createElement('div');
+        details.className = 'account-details';
+        const name = document.createElement('h3');
+        name.textContent = fullName;
+        const profileType = document.createElement('p');
+        profileType.textContent = 'Профиль';
+        details.append(name, profileType);
+
+        const card = document.createElement('article');
+        card.className = 'account-card';
+        card.append(avatar, details);
+
+        if (profile.id === activeId) {
+          const current = document.createElement('span');
+          current.className = 'account-current';
+          current.textContent = 'Текущий';
+          card.append(current);
+        }
+
+        accountsList.append(card);
+      });
+
+      if (!profiles.length) {
+        const emptyMessage = document.createElement('p');
+        emptyMessage.className = 'accounts-message';
+        emptyMessage.textContent = 'Пока нет добавленных аккаунтов.';
+        accountsList.append(emptyMessage);
+      }
+    }
+
+    let profiles = defaultProfiles;
+    let activeId = 'p1';
+    try {
+      const savedState = localStorage.getItem('medspace-data-v1');
+      if (savedState) {
+        const parsedState = JSON.parse(savedState);
+        if (!parsedState || !Array.isArray(parsedState.profiles)) {
+          throw new Error('В сохранённых данных нет списка аккаунтов.');
+        }
+        if (!parsedState.profiles.every((profile) =>
+          profile &&
+          typeof profile.id === 'string' &&
+          typeof profile.first === 'string' &&
+          typeof profile.last === 'string'
+        )) {
+          throw new Error('Сохранённый список аккаунтов имеет неверный формат.');
+        }
+        profiles = parsedState.profiles;
+        activeId = parsedState.activeId;
+        if (!profiles.some((profile) => profile.id === activeId)) {
+          activeId = profiles[0] ? profiles[0].id : null;
+        }
+      }
+      renderAccounts(profiles, activeId);
+    } catch (error) {
+      console.error('Не удалось загрузить список аккаунтов.', error);
+      const accountsError = document.createElement('p');
+      accountsError.className = 'accounts-message';
+      accountsError.textContent = 'Не удалось загрузить список аккаунтов. Обновите страницу и попробуйте снова.';
+      accountsList.replaceChildren(accountsError);
+    }
+
+    const deleteAccountDialog = document.getElementById('deleteAccountDialog');
+    const deleteAccountStatus = document.getElementById('deleteAccountStatus');
+
+    function closeDeleteAccountDialog() {
+      deleteAccountDialog.close();
+    }
+
+    document.getElementById('openDeleteAccount').addEventListener('click', () => {
+      deleteAccountStatus.textContent = '';
+      deleteAccountDialog.showModal();
+      document.getElementById('cancelDeleteAccount').focus();
+    });
+
+    document.getElementById('cancelDeleteAccount').addEventListener('click', closeDeleteAccountDialog);
+    document.getElementById('confirmDeleteAccount').addEventListener('click', () => {
+      deleteAccountStatus.textContent = 'Удаление аккаунта пока не подключено к серверу.';
+      closeDeleteAccountDialog();
+    });
+    deleteAccountDialog.addEventListener('click', (event) => {
+      if (event.target === deleteAccountDialog) closeDeleteAccountDialog();
+    });
+
+    document.getElementById('logoutAccount').addEventListener('click', () => {
+      document.getElementById('logoutStatus').textContent =
+        'Выход пока не подключён к серверной авторизации.';
+    });
+
+    function escapeHtml(value) {
+      return String(value ?? '').replace(/[&<>"']/g, (character) =>
+        ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[character])
+      );
+    }
+
+    function readStoredJson(key, fallback) {
+      const raw = localStorage.getItem(key);
+      if (raw === null) return fallback;
+      try {
+        return JSON.parse(raw);
+      } catch (error) {
+        throw new Error(`Не удалось прочитать сохранённые данные (${key}): ${error.message}`);
+      }
+    }
+
+    function recordsForProfile(collection, profileId, label) {
+      if (collection === undefined) return [];
+      if (!collection || typeof collection !== 'object' || Array.isArray(collection)) {
+        throw new Error(`Неверный формат данных: ${label}.`);
+      }
+      const records = collection[profileId];
+      if (records === undefined) return [];
+      if (!Array.isArray(records) || !records.every((record) => record && typeof record === 'object')) {
+        throw new Error(`Неверный список данных: ${label}.`);
+      }
+      return records;
+    }
+
+    function metricsForProfile(state, profileId) {
+      if (state.entries === undefined) return [];
+      if (!state.entries || typeof state.entries !== 'object' || Array.isArray(state.entries)) {
+        throw new Error('Неверный формат записей показателей.');
+      }
+      const byDate = state.entries[profileId];
+      if (byDate === undefined) return [];
+      if (!byDate || typeof byDate !== 'object' || Array.isArray(byDate)) {
+        throw new Error('Неверный формат истории показателей.');
+      }
+
+      const definitions = {
+        pulse: { label: 'Пульс', unit: 'уд/мин' },
+        pressure: { label: 'Давление', unit: 'мм рт. ст.' },
+        sugar: { label: 'Уровень сахара в крови', unit: 'ммоль/л' },
+        sleep: { label: 'Сон', unit: 'ч' }
+      };
+      if (state.customMetrics !== undefined) {
+        if (!Array.isArray(state.customMetrics) || !state.customMetrics.every((metric) =>
+          metric && typeof metric.id === 'string' && typeof metric.label === 'string'
+        )) {
+          throw new Error('Неверный список пользовательских показателей.');
+        }
+        state.customMetrics.forEach((metric) => {
+          definitions[metric.id] = {
+            label: metric.label,
+            unit: typeof metric.unit === 'string' ? metric.unit : ''
+          };
+        });
+      }
+
+      const result = [];
+      Object.entries(byDate).forEach(([date, day]) => {
+        if (!/^\d{4}-\d{2}-\d{2}$/.test(date) || !day || typeof day !== 'object' || Array.isArray(day)) {
+          throw new Error('Неверный формат записи показателей.');
+        }
+        Object.entries(day).forEach(([key, entry]) => {
+          if (!entry || typeof entry !== 'object' || Array.isArray(entry) ||
+              !Object.prototype.hasOwnProperty.call(entry, 'value') ||
+              !['string', 'number'].includes(typeof entry.value) ||
+              (typeof entry.value === 'number' && !Number.isFinite(entry.value))) {
+            throw new Error('Неверный формат значения показателя.');
+          }
+          const definition = definitions[key] || { label: key, unit: '' };
+          let value = printableValue(String(entry.value));
+          if (key === 'sleep' && entry.value !== '' && Number.isFinite(Number(entry.value))) {
+            const totalMinutes = Math.round(Number(entry.value) * 60);
+            const hours = Math.floor(totalMinutes / 60);
+            const minutes = totalMinutes % 60;
+            value = minutes ? `${hours} ч ${minutes} мин` : `${hours} ч`;
+          } else if (definition.unit && value !== '—') {
+            value = `${value} ${definition.unit}`;
+          }
+          result.push({
+            date,
+            time: printableValue(entry.time),
+            label: definition.label,
+            value
+          });
+        });
+      });
+      return result.sort((first, second) =>
+        first.date.localeCompare(second.date) || first.time.localeCompare(second.time)
+      );
+    }
+
+    function printableValue(value) {
+      return typeof value === 'string' && value.trim() ? value.trim() : '—';
+    }
+
+    function printableDate(value) {
+      if (typeof value !== 'string' || !value) return '—';
+      if (/^\d{4}-\d{2}-\d{2}$/.test(value)) return value.split('-').reverse().join('.');
+      return value;
+    }
+
+    function reportTable(headers, rows) {
+      if (!rows.length) return '<p class="empty">Записей в этом разделе пока нет.</p>';
+      return `<table>
+        <thead><tr>${headers.map((header) => `<th>${escapeHtml(header)}</th>`).join('')}</tr></thead>
+        <tbody>${rows.map((row) => `<tr>${row.map((cell) => `<td>${escapeHtml(cell)}</td>`).join('')}</tr>`).join('')}</tbody>
+      </table>`;
+    }
+
+    function buildPrintableDocument(profile, selectedSections, records) {
+      const fullName = [profile.last, profile.first, profile.middle].filter(Boolean).join(' ');
+      const sections = [];
+
+      if (selectedSections.exams) {
+        const rows = records.exams.map((exam) => {
+          const details = [exam.note, exam.resultNote]
+            .filter((value) => typeof value === 'string' && value.trim());
+          if (exam.file && exam.file.name) details.push(`Файл результата: ${exam.file.name}`);
+          return [
+            printableValue(exam.name),
+            exam.status === 'done' ? 'Сдан' : 'Запланирован',
+            printableDate(exam.date),
+            details.join('; ') || '—'
+          ];
+        });
+        sections.push(`<section><h2>История анализов</h2>${reportTable(['Обследование', 'Статус', 'Дата', 'Примечания'], rows)}</section>`);
+      }
+
+      if (selectedSections.meds) {
+        const rows = records.meds.map((medication) => {
+          const period = medication.period === 'daily'
+            ? 'Каждый день'
+            : medication.dateFrom && medication.dateTo
+              ? `${printableDate(medication.dateFrom)} — ${printableDate(medication.dateTo)}`
+              : 'Курс';
+          const times = Array.isArray(medication.times) ? medication.times.join(', ') : '';
+          const details = [medication.food, medication.note]
+            .filter((value) => typeof value === 'string' && value.trim())
+            .join('; ');
+          return [
+            printableValue(medication.name),
+            period,
+            times || '—',
+            details || '—'
+          ];
+        });
+        sections.push(`<section><h2>Список лекарств</h2>${reportTable(['Препарат', 'Период приёма', 'Время', 'Примечания'], rows)}</section>`);
+      }
+
+      if (selectedSections.visits) {
+        const rows = records.visits.map((visit) => [
+          printableDate(visit.date),
+          printableValue(visit.name),
+          printableValue(visit.doctor),
+          printableValue(visit.note)
+        ]);
+        sections.push(`<section><h2>История визитов</h2>${reportTable(['Дата', 'Приём', 'Врач', 'Примечания'], rows)}</section>`);
+      }
+
+      if (selectedSections.metrics) {
+        const rows = records.metrics.map((metric) => [
+          printableDate(metric.date),
+          metric.time,
+          metric.label,
+          metric.value
+        ]);
+        sections.push(`<section><h2>Показатели здоровья</h2>${reportTable(['Дата', 'Время', 'Показатель', 'Значение'], rows)}</section>`);
+      }
+
+      const reportTitle = `Медицинская карта — ${fullName || 'Аккаунт'}`;
+      const createdAt = new Date().toLocaleDateString('ru-RU');
+      return `<!DOCTYPE html>
+        <html lang="ru">
+        <head>
+          <meta charset="UTF-8">
+          <title>${escapeHtml(reportTitle)}</title>
+          <style>
+            @page { size: A4; margin: 16mm; }
+            * { box-sizing: border-box; }
+            body { color: #1B2541; font: 11pt Arial, sans-serif; line-height: 1.45; }
+            h1 { margin: 0 0 6px; font-size: 22pt; }
+            h2 { margin: 24px 0 10px; font-size: 15pt; page-break-after: avoid; }
+            .meta { margin: 0 0 20px; color: #53617f; }
+            table { width: 100%; border-collapse: collapse; font-size: 9.5pt; }
+            th, td { padding: 8px; border: 1px solid #CBD5E1; text-align: left; vertical-align: top; overflow-wrap: anywhere; }
+            th { background: #EEF2FF; }
+            tr { break-inside: avoid; page-break-inside: avoid; }
+            .empty { color: #53617f; }
+          </style>
+        </head>
+        <body>
+          <h1>Медицинская карта</h1>
+          <p class="meta">${escapeHtml(fullName)} · Дата формирования: ${escapeHtml(createdAt)}</p>
+          ${sections.join('')}
+        </body>
+        </html>`;
+    }
+
+    document.getElementById('exportMedicalRecord').addEventListener('click', () => {
+      const exportMessage = document.getElementById('exportMessage');
+      const selectedSections = {
+        exams: document.getElementById('includeExams').checked,
+        meds: document.getElementById('includeMeds').checked,
+        visits: document.getElementById('includeVisits').checked,
+        metrics: document.getElementById('includeMetrics').checked
+      };
+
+      if (!Object.values(selectedSections).some(Boolean)) {
+        exportMessage.textContent = 'Выберите хотя бы один раздел для документа.';
+        return;
+      }
+
+      try {
+        const profileState = readStoredJson('medspace-data-v1', {
+          activeId: 'p1',
+          profiles: defaultProfiles
+        });
+        if (!profileState || !Array.isArray(profileState.profiles) || !profileState.profiles.length) {
+          throw new Error('В сохранённых данных не найден аккаунт.');
+        }
+        const profile = profileState.profiles.find((item) => item.id === profileState.activeId)
+          || profileState.profiles[0];
+        const records = {
+          exams: selectedSections.exams
+            ? recordsForProfile(profileState.exams, profile.id, 'анализы')
+            : [],
+          meds: selectedSections.meds
+            ? recordsForProfile(profileState.meds, profile.id, 'лекарства')
+            : [],
+          visits: selectedSections.visits
+            ? recordsForProfile(readStoredJson('medspace-visits-v1', {}), profile.id, 'визиты')
+            : [],
+          metrics: selectedSections.metrics ? metricsForProfile(profileState, profile.id) : []
+        };
+        const printWindow = window.open('', '_blank');
+        if (!printWindow) {
+          exportMessage.textContent = 'Браузер заблокировал окно PDF. Разрешите всплывающие окна и попробуйте снова.';
+          return;
+        }
+        printWindow.document.open();
+        printWindow.document.write(buildPrintableDocument(profile, selectedSections, records));
+        printWindow.document.close();
+        exportMessage.textContent = 'Документ подготовлен.';
+        window.setTimeout(() => {
+          if (!printWindow.closed) {
+            printWindow.focus();
+            printWindow.print();
+          }
+        }, 300);
+      } catch (error) {
+        console.error('Не удалось сформировать медицинскую карту.', error);
+        exportMessage.textContent = 'Не удалось сформировать документ. Проверьте сохранённые данные и попробуйте снова.';
+      }
+    });
+
+    const passwordForm = document.getElementById('passwordForm');
+    const newPassword = document.getElementById('newPassword');
+    const confirmPassword = document.getElementById('confirmPassword');
+    const passwordMessage = document.getElementById('passwordMessage');
+
+    confirmPassword.addEventListener('input', () => {
+      confirmPassword.setCustomValidity(
+        confirmPassword.value && confirmPassword.value !== newPassword.value
+          ? 'Пароли не совпадают'
+          : ''
+      );
+    });
+
+    newPassword.addEventListener('input', () => {
+      confirmPassword.setCustomValidity(
+        confirmPassword.value && confirmPassword.value !== newPassword.value
+          ? 'Пароли не совпадают'
+          : ''
+      );
+    });
+
+    passwordForm.addEventListener('submit', (event) => {
+      event.preventDefault();
+      passwordMessage.textContent = 'Смена пароля пока недоступна: форма не подключена к серверу.';
+    });
+  </script>
+</body>
+</html>
