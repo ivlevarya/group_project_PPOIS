@@ -6,7 +6,7 @@
   <title>MedSpace — Лекарства</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Gentium+Book+Plus:wght@700&family=Montserrat:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Gentium+Book+Plus:wght@700&family=Montserrat:wght@400;500;600;700;800&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
   <style>
     :root {
       --bg-main: #C5CDE7;
@@ -1295,6 +1295,7 @@
     <button type="button" class="btn btn-primary history-close" id="historyClose">Закрыть</button>
   </dialog>
 
+  <script type="application/json" id="browserSession">__MEDSPACE_BROWSER_SESSION__</script>
   <script>
     const foodCodes = {
       'Натощак': 'fasting',
@@ -1783,9 +1784,9 @@
     });
 
     /* ---------- Start ---------- */
-    async function start() {
+    function start() {
       try {
-        const { user_id, patients } = await api('/auth/session');
+        const { user_id, patients } = JSON.parse(document.getElementById('browserSession').textContent);
         if (!patients.length) {
           medStatus.textContent = 'У аккаунта пока нет профиля пациента.';
           return;
@@ -1799,7 +1800,7 @@
         document.querySelector('.profile-panel').hidden = false;
         document.getElementById('medDashboard').hidden = false;
         renderProfiles();
-        await loadMedications();
+        loadMedications();
       } catch {
         medStatus.textContent = 'Не удалось загрузить профили. Обновите страницу.';
       }

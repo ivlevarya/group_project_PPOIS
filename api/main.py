@@ -1,10 +1,11 @@
+import logging
 from pathlib import Path
 from typing import Annotated, Literal
 from urllib.parse import quote
 
 from argon2 import PasswordHasher
 from fastapi import FastAPI, HTTPException, Depends, File, Form, Path as PathParam, Query, Request, Response, UploadFile
-from fastapi.responses import FileResponse, RedirectResponse
+from fastapi.responses import FileResponse, HTMLResponse, RedirectResponse
 from fastapi.security import HTTPBearer, HTTPAuthorizationCredentials
 from pydantic import BaseModel, EmailStr, Field, FiniteFloat, StringConstraints, model_validator
 import os
@@ -17,6 +18,7 @@ from dotenv import load_dotenv
 from api import medspase_core
 
 app = FastAPI(title="MedSpase", version="0.1.0")
+logger = logging.getLogger(__name__)
 START_PAGE = Path(__file__).resolve().parents[1] / "frotended" / "start.html"
 DASHBOARD_PAGE = START_PAGE.with_name("main page.html")
 ANALYSES_PAGE = START_PAGE.with_name("analyses.html")
@@ -224,15 +226,26 @@ def get_authenticated_user_id(
     return user_id
 
 
-def authenticated_page(request: Request, page: Path):
+def authenticated_page(request: Request, page: Path, *, include_session: bool = False):
     headers = {"Cache-Control": "no-store"}
     try:
-        get_authenticated_user_id(request, credentials=None)
+        user_id = get_authenticated_user_id(request, credentials=None)
     except HTTPException as exc:
         if exc.status_code != 401:
             raise
         return RedirectResponse("/#login", status_code=303, headers=headers)
-    return FileResponse(page, headers=headers)
+    if not include_session:
+        return FileResponse(page, headers=headers)
+
+    try:
+        # Keep profile data inside the JSON script even if a name contains HTML.
+        session_json = browser_session(user_id).model_dump_json().replace("<", r"\u003c")
+    except RuntimeError:
+        logger.exception("Could not load browser profiles")
+        session_json = "null"
+
+    html = page.read_text(encoding="utf-8")
+    return HTMLResponse(html.replace("__MEDSPACE_BROWSER_SESSION__", session_json, 1), headers=headers)
 
 
 @app.get("/app", include_in_schema=False)
@@ -242,12 +255,12 @@ def dashboard(request: Request):
 
 @app.get("/app/analyses", include_in_schema=False)
 def analyses_page(request: Request):
-    return authenticated_page(request, ANALYSES_PAGE)
+    return authenticated_page(request, ANALYSES_PAGE, include_session=True)
 
 
 @app.get("/app/medications", include_in_schema=False)
 def medications_page(request: Request):
-    return authenticated_page(request, MEDICATIONS_PAGE)
+    return authenticated_page(request, MEDICATIONS_PAGE, include_session=True)
 
 
 @app.get("/auth/me")
@@ -323,10 +336,14 @@ class BrowserSession(BaseModel):
     patients: list[BrowserPatient]
 
 
+def browser_session(user_id: int) -> BrowserSession:
+    return BrowserSession(user_id=str(user_id), patients=list_patients(user_id))
+
+
 @app.get("/auth/session", response_model=BrowserSession, tags=["Auth"])
 def read_browser_session(user_id: AuthenticatedUserId, response: Response):
     response.headers["Cache-Control"] = "no-store"
-    return {"user_id": str(user_id), "patients": list_patients(user_id)}
+    return browser_session(user_id)
 
 
 class PatientProfileRequest(BaseModel):

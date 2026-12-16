@@ -6,7 +6,7 @@
   <title>MedSpace — Анализы</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Gentium+Book+Plus:wght@700&family=Montserrat:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Gentium+Book+Plus:wght@700&family=Montserrat:wght@400;500;600;700;800&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
   <style>
     :root {
       --bg-main: #C5CDE7;
@@ -1345,6 +1345,7 @@
     </form>
   </dialog>
 
+  <script type="application/json" id="browserSession">__MEDSPACE_BROWSER_SESSION__</script>
   <script>
     const profilesPanel = document.querySelector('.profile-panel');
     const layout = document.getElementById('examLayout');
@@ -1822,9 +1823,9 @@
       }
     });
 
-    async function start() {
+    function start() {
       try {
-        const session = await api('/auth/session');
+        const session = JSON.parse(document.getElementById('browserSession').textContent);
         profiles = session.patients;
         if (!profiles.length) {
           statusMessage.textContent = 'У аккаунта пока нет профиля пациента.';
@@ -1838,7 +1839,7 @@
         profilesPanel.hidden = false;
         layout.hidden = false;
         renderProfiles();
-        await loadExams();
+        loadExams();
       } catch {
         statusMessage.textContent = 'Не удалось загрузить профили. Обновите страницу.';
       }
