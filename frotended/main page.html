@@ -1370,7 +1370,7 @@
           </div>
           <div>
             <div class="stat-label">Ближайший визит</div>
-            <div class="stat-value">2 декабря</div>
+            <div class="stat-value" id="nearestVisit" aria-live="polite">—</div>
           </div>
         </div>
 
@@ -1605,12 +1605,61 @@
       }
     }
 
-    function updateMedicationCountDate() {
-      if (state && medicationCountDate !== dateKey(new Date())) loadMedicationCount();
+    const nearestVisit = document.getElementById('nearestVisit');
+    const nearestVisits = new Map();
+    const visitFormatter = new Intl.DateTimeFormat('ru-RU', { day: 'numeric', month: 'long', timeZone: 'UTC' });
+    let nearestVisitRequest;
+    let nearestVisitDay;
+
+    async function loadNearestVisit({ refresh = false } = {}) {
+      const profile = activeProfile();
+      const today = dateKey(new Date());
+      nearestVisitDay = today;
+      nearestVisitRequest?.abort();
+      const cached = nearestVisits.get(profile.id);
+      nearestVisit.textContent = cached?.day === today ? cached.label : '—';
+      nearestVisit.removeAttribute('title');
+      if (!profile.patientId || (!refresh && cached?.day === today && Date.now() - cached.loadedAt < 30_000)) return;
+
+      const controller = new AbortController();
+      nearestVisitRequest = controller;
+      const { signal } = controller;
+      try {
+        const visits = await dashboardApi(`/patients/${profile.patientId}/visits?on_date=${today}`, { signal });
+        if (signal.aborted) return;
+        let closestDate = null;
+        for (const visit of visits) {
+          if (visit.status === 'planned' && visit.date && visit.date >= today &&
+              (!closestDate || visit.date < closestDate)) {
+            closestDate = visit.date;
+          }
+        }
+        const label = closestDate ? visitFormatter.format(new Date(closestDate)) : 'Нет визитов';
+        nearestVisits.set(profile.id, { day: today, label, loadedAt: Date.now() });
+        nearestVisit.textContent = label;
+      } catch {
+        if (!signal.aborted) nearestVisit.title = 'Не удалось обновить ближайший визит.';
+      }
     }
 
-    document.addEventListener('visibilitychange', updateMedicationCountDate);
-    setInterval(updateMedicationCountDate, 30_000);
+    if ('BroadcastChannel' in window) {
+      const visitUpdates = new BroadcastChannel('medspace-visits');
+      visitUpdates.addEventListener('message', ({ data }) => {
+        if (!state || data?.account !== storeKey) return;
+        if (data.profileId === activeProfile().id) loadNearestVisit({ refresh: true });
+        else nearestVisits.delete(data.profileId);
+      });
+    }
+
+    function updateDailyWidgets() {
+      if (!state) return;
+      const today = dateKey(new Date());
+      if (medicationCountDate !== today) loadMedicationCount();
+      if (nearestVisitDay !== today) loadNearestVisit();
+    }
+
+    document.addEventListener('visibilitychange', updateDailyWidgets);
+    setInterval(updateDailyWidgets, 30_000);
 
     function monthGridDates() {
       const offset = (view.getDay() + 6) % 7;
@@ -2007,6 +2056,7 @@
       renderProfiles();
       loadMeasurements();
       loadMedicationCount();
+      loadNearestVisit();
     }
 
     function renderProfiles() {
@@ -2087,6 +2137,7 @@
         renderProfiles();
         loadMeasurements();
         loadMedicationCount();
+        loadNearestVisit();
       } catch {
         profileError.textContent = failureMessage;
       } finally {
@@ -2245,6 +2296,7 @@
         document.querySelector('.profile-panel').hidden = false;
         dashboardStatus.textContent = '';
         loadMedicationCount();
+        loadNearestVisit();
         await loadMeasurements();
       } catch {
         dashboardStatus.textContent = 'Не удалось загрузить профили. Обновите страницу.';

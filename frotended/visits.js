@@ -13,6 +13,7 @@ let profileKey;
 let loading;
 const profileData = new Map();
 const pendingFavorites = new Set();
+const visitUpdates = 'BroadcastChannel' in window ? new BroadcastChannel('medspace-visits') : null;
 let editingId = null;
 let editingProfileId = null;
 let editingDoctorId = null;
@@ -272,6 +273,7 @@ async function saveRecord(profileId, collection, id, payload, record) {
   if (id === null) data[collection] = [{ ...record, id: String(result.id) }, ...data[collection]];
   else if (payload === null) data[collection] = data[collection].filter(item => item.id !== id);
   else data[collection] = data[collection].map(item => item.id === id ? { ...record, id } : item);
+  if (collection === 'visits') visitUpdates?.postMessage({ account: profileKey, profileId });
 }
 
 function bindFormDialog(modal, editor, cancelButton) {
