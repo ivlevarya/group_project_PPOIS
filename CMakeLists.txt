@@ -108,3 +108,14 @@ set_target_properties(medspase_core PROPERTIES
     LIBRARY_OUTPUT_DIRECTORY
     "${MEDSPASE_PYTHON_OUTPUT_DIRECTORY}"
 )
+
+# Unit tests for the C++ domain core.
+include(CTest)
+if(BUILD_TESTING)
+    add_executable(medspase_unit_tests
+        tests/cpp/core_unit_tests.cpp
+    )
+    target_link_libraries(medspase_unit_tests PRIVATE medspase_lib)
+    add_test(NAME medspase.unit COMMAND medspase_unit_tests)
+endif()
+

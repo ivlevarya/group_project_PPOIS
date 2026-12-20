@@ -1,0 +1,70 @@
+name: MedSpase CI
+
+on:
+  push:
+    branches:
+      - "**"
+  pull_request:
+    branches:
+      - "**"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: medspase-ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build-and-test:
+    name: Build C++ core and run tests
+    runs-on: ubuntu-24.04
+    env:
+      MEDSPASE_JWT_SECRET: unit-test-secret-that-is-at-least-32-characters
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: api/requirements.txt
+
+      - name: Install native dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install --yes cmake ninja-build libsqlite3-dev
+
+      - name: Install Python dependencies
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install -r api/requirements.txt pytest pytest-cov httpx
+
+      - name: Configure CMake
+        run: |
+          cmake -S . -B build -G Ninja \
+            -DCMAKE_BUILD_TYPE=Release \
+            -DBUILD_TESTING=ON \
+            -DMEDSPASE_PYTHON_OUTPUT_DIRECTORY="${{ github.workspace }}/api" \
+            -Dpybind11_DIR="$(python -m pybind11 --cmakedir)"
+
+      - name: Build application, C++ core and Python bindings
+        run: cmake --build build --parallel 2
+
+      - name: Run C++ unit tests
+        run: ctest --test-dir build --output-on-failure
+
+      - name: Run API unit tests with coverage
+        run: python -m pytest -q tests/api --cov=api.main --cov-report=term-missing --cov-report=xml:coverage.xml
+
+      - name: Upload Python coverage report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: medspase-python-coverage
+          path: coverage.xml
+          if-no-files-found: ignore
